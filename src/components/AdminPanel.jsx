@@ -377,7 +377,13 @@ export default function AdminPanel({
 
   const rawBookings = propBookings && propBookings.length >= 0 ? propBookings : localBookings;
   const bookings = useMemo(
-    () => rawBookings.filter(b => (b.status || '').toLowerCase() !== 'rejected'),
+    () =>
+      rawBookings.filter(
+        b =>
+          (b.status || '').toLowerCase() !== 'rejected' &&
+          b.id !== 'IPH-AU-40912' &&
+          b.id !== 'IPH-AU-40911'
+      ),
     [rawBookings]
   );
   const [bookingFilter, setBookingFilter] = useState('all');
@@ -2078,14 +2084,14 @@ export default function AdminPanel({
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <div className="subpane-pills-row">
-                  {['all', 'confirmed', 'dispatched', 'delivered', 'returned'].map(f => (
+                  {['all', 'pending approval', 'confirmed', 'dispatched', 'delivered', 'returned'].map(f => (
                     <button
                       key={f}
                       type="button"
                       className={`subpane-pill ${bookingFilter === f ? 'active' : ''}`}
                       onClick={() => setBookingFilter(f)}
                     >
-                      {f.charAt(0).toUpperCase() + f.slice(1)}
+                      {f === 'pending approval' ? 'Pending Approval' : f.charAt(0).toUpperCase() + f.slice(1)}
                     </button>
                   ))}
                 </div>
@@ -2157,8 +2163,9 @@ export default function AdminPanel({
                                 <select
                                   value={booking.status}
                                   onChange={(e) => handleBookingStatusChange(booking.id, e.target.value)}
-                                  className={`status-select-pill status-${booking.status.toLowerCase()}`}
+                                  className={`status-select-pill status-${booking.status.toLowerCase().replace(/\s+/g, '-')}`}
                                 >
+                                  <option value="Pending Approval">Pending Approval</option>
                                   <option value="Confirmed">Confirmed</option>
                                   <option value="Dispatched">Dispatched</option>
                                   <option value="Delivered">Delivered</option>
@@ -2194,8 +2201,9 @@ export default function AdminPanel({
                           <select
                             value={booking.status}
                             onChange={(e) => handleBookingStatusChange(booking.id, e.target.value)}
-                            className={`status-select-pill status-${booking.status.toLowerCase()}`}
+                            className={`status-select-pill status-${booking.status.toLowerCase().replace(/\s+/g, '-')}`}
                           >
+                            <option value="Pending Approval">Pending Approval</option>
                             <option value="Confirmed">Confirmed</option>
                             <option value="Dispatched">Dispatched</option>
                             <option value="Delivered">Delivered</option>

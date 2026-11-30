@@ -29,6 +29,7 @@ export default function QuickViewModal({
   if (!product) return null;
 
   const priceVal = Number(product.priceAUD || product.priceINR || 0);
+  const maxStock = typeof product.stock === 'number' ? Math.max(0, product.stock) : 99;
 
   return (
     <>
@@ -71,7 +72,7 @@ export default function QuickViewModal({
             <div className="qv-trust-bar">
               <div className="qv-trust-item">
                 <CheckCircle2 size={14} className="qv-trust-icon" />
-                <span>In Stock · Ready to Book</span>
+                <span>{maxStock > 0 ? `In Stock (${maxStock} available)` : 'Out of Stock'}</span>
               </div>
               <div className="qv-trust-divider" />
               <div className="qv-trust-item">
@@ -147,7 +148,8 @@ export default function QuickViewModal({
                 <button
                   type="button"
                   className="qv-qty-btn"
-                  onClick={() => setQty((prev) => prev + 1)}
+                  onClick={() => setQty((prev) => Math.min(Math.max(1, maxStock), prev + 1))}
+                  disabled={qty >= maxStock}
                   aria-label="Increase quantity"
                 >
                   <Plus size={14} />

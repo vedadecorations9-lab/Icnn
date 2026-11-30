@@ -1,112 +1,195 @@
-import React, { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { AlertTriangle, CheckCircle2, Clock, Truck, PackageCheck } from 'lucide-react';
 
 export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [] }) {
-  const [orderInput, setOrderInput] = useState('IPH-AU-40912');
-  const [showResult, setShowResult] = useState(true);
+  const [myOrderIds, setMyOrderIds] = useState([]);
+  const [orderInput, setOrderInput] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    try {
+      const savedIds = JSON.parse(localStorage.getItem('icon_my_order_ids') || '[]');
+      setMyOrderIds(Array.isArray(savedIds) ? savedIds : []);
+      if (Array.isArray(savedIds) && savedIds.length > 0 && !orderInput) {
+        setOrderInput(savedIds[savedIds.length - 1]);
+      }
+    } catch {
+      setMyOrderIds([]);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
+  const trimmedInput = orderInput.trim();
+
   const matchedBooking = bookings.find(
     (b) =>
-      b.id?.toLowerCase() === orderInput.trim().toLowerCase() ||
-      b.tracking?.toLowerCase() === orderInput.trim().toLowerCase()
+      b.id?.toLowerCase() === trimmedInput.toLowerCase() ||
+      b.tracking?.toLowerCase() === trimmedInput.toLowerCase()
   );
 
-  const isRejected =
-    (matchedBooking?.status || '').toLowerCase() === 'rejected' ||
-    (() => {
-      try {
-        const notices = JSON.parse(localStorage.getItem('icon_rejected_order_notices') || '[]');
-        return notices.some((n) => n.id?.toLowerCase() === orderInput.trim().toLowerCase());
-      } catch {
-        return false;
-      }
-    })();
+  const rejectedNotice = (() => {
+    try {
+      const notices = JSON.parse(localStorage.getItem('icon_rejected_order_notices') || '[]');
+      return notices.find((n) => n.id?.toLowerCase() === trimmedInput.toLowerCase()) || null;
+    } catch {
+      return null;
+    }
+  })();
 
-  const handleTrack = () => {
-    setShowResult(true);
+  const isRejected =
+    (matchedBooking?.status || '').toLowerCase() === 'rejected' || Boolean(rejectedNotice);
+
+  const statusLower = (matchedBooking?.status || '').toLowerCase();
+  const isConfirmedOrLater = ['confirmed', 'dispatched', 'delivered', 'returned'].includes(statusLower);
+  const isDispatchedOrLater = ['dispatched', 'delivered', 'returned'].includes(statusLower);
+  const isDeliveredOrLater = ['delivered', 'returned'].includes(statusLower);
+
+  const handleTrack = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!trimmedInput) {
+      onToast?.('Please enter your Booking ID', 'warning');
+      return;
+    }
     if (isRejected) {
-      onToast?.(`Order ${orderInput} was rejected by the Owner`, 'warning');
+      onToast?.(`Order ${trimmedInput} was rejected by the Owner`, 'warning');
+    } else if (matchedBooking) {
+      onToast?.(`Order ${matchedBooking.id}: ${matchedBooking.status}`, 'gold');
     } else {
-      onToast?.(`Displaying dispatch updates for ${orderInput}`, 'gold');
+      onToast?.(`No active order found with reference "${trimmedInput}"`, 'info');
     }
   };
 
   return (
     <>
       <div className="modal-backdrop active" onClick={onClose} />
-      <div className="center-modal active" role="dialog" aria-modal="true">
-        <button className="modal-close-corner-btn" onClick={onClose}>✕</button>
-        <div style={{ padding: '36px' }}>
-          <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.75rem', marginBottom: '8px', color: 'var(--color-primary)' }}>Track Event Hire Delivery</h3>
-          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', marginBottom: '20px' }}>Enter your Booking ID (e.g. IPH-AU-40912) or Delivery Reference.</p>
-          
-          <div style={{ display: 'flex', gap: '10px', marginBottom: '24px' }}>
+      <div className="center-modal active" role="dialog" aria-modal="true" aria-label="Track Event Hire Booking">
+        <button className="modal-close-corner-btn" onClick={onClose} aria-label="Close modal">✕</button>
+        <div style={{ padding: '34px 30px' }}>
+          <h3 style={{ fontFamily: "'Playfair Display', Georgia, serif", textTransform: 'none', fontSize: '1.65rem', marginBottom: '6px', color: '#1B061A' }}>
+            Track Event Hire Booking
+          </h3>
+          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', marginBottom: '16px' }}>
+            Enter your Booking ID to check live Owner approval and dispatch status.
+          </p>
+
+          {myOrderIds.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748B' }}>Your Orders:</span>
+              {myOrderIds.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setOrderInput(id)}
+                  style={{
+                    padding: '4px 12px',
+                    borderRadius: '9999px',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    background: orderInput === id ? '#1B061A' : '#FAF7F9',
+                    color: orderInput === id ? '#FFFFFF' : '#1B061A',
+                    border: '1px solid rgba(27, 6, 26, 0.14)',
+                    cursor: 'pointer'
+                  }}
+                >
+                  #{id}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={handleTrack} style={{ display: 'flex', gap: '10px', marginBottom: '22px' }}>
             <input
               type="text"
               className="form-input"
               style={{ flex: 1 }}
               value={orderInput}
               onChange={(e) => setOrderInput(e.target.value)}
-              placeholder="Enter booking reference (e.g. IPH-AU-40912)"
+              placeholder="Enter booking reference (e.g. IPH-AU-12345)"
             />
-            <button className="btn-primary" onClick={handleTrack}>Track delivery</button>
-          </div>
+            <button type="submit" className="btn-primary">Check Status</button>
+          </form>
 
-          {showResult && (
-            isRejected ? (
-              <div
-                style={{
-                  background: '#FEF2F2',
-                  border: '1.5px solid #FECACA',
-                  borderRadius: '16px',
-                  padding: '22px 20px',
-                  color: '#991B1B',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '14px'
-                }}
-              >
-                <AlertTriangle size={24} style={{ color: '#DC2626', flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <h4 style={{ margin: '0 0 6px 0', fontSize: '1.05rem', fontWeight: 800, color: '#991B1B' }}>
-                    Order Rejected by the Owner
-                  </h4>
-                  <p style={{ margin: 0, fontSize: '0.875rem', lineHeight: 1.55, color: '#7F1D1D' }}>
-                    Your booking reference <strong>#{orderInput.trim()}</strong> was rejected and cancelled by the Owner. Any held security bond or authorization will be automatically released. Please contact <strong>info@iconpartyhire.com.au</strong> or WhatsApp <strong>0439 592 472</strong> for assistance.
-                  </p>
-                </div>
-              </div>
-            ) : (
+          {!trimmedInput ? (
+            <div style={{ background: '#FAF7F9', padding: '20px', borderRadius: '14px', textAlign: 'center', color: '#64748B', fontSize: '0.88rem' }}>
+              Enter your Booking ID above to view live order updates.
+            </div>
+          ) : isRejected ? (
+            <div
+              style={{
+                background: '#FEF2F2',
+                border: '1.5px solid #FECACA',
+                borderRadius: '16px',
+                padding: '22px 20px',
+                color: '#991B1B',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '14px'
+              }}
+            >
+              <AlertTriangle size={24} style={{ color: '#DC2626', flexShrink: 0, marginTop: '2px' }} />
               <div>
-                <div style={{ background: 'var(--color-bg-surface-soft)', padding: '14px 18px', borderRadius: 'var(--radius-sm)', fontSize: '0.8125rem', marginBottom: '16px' }}>
-                  <strong>Dispatch:</strong> {matchedBooking ? matchedBooking.items.join(', ') : 'Commercial 6x3m gazebo, ripple arches, cocktail tables'} · <strong>Carrier:</strong> {matchedBooking?.carrier || 'Icon Van 1 (Brisbane setup crew)'}
+                <h4 style={{ margin: '0 0 6px 0', fontSize: '1.05rem', fontWeight: 800, color: '#991B1B', fontFamily: "'Plus Jakarta Sans', sans-serif", textTransform: 'none' }}>
+                  Order Rejected by the Owner
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.875rem', lineHeight: 1.55, color: '#7F1D1D' }}>
+                  Your booking reference <strong>#{trimmedInput}</strong> was rejected and cancelled by the Owner. Please contact <strong>info@iconpartyhire.com.au</strong> or WhatsApp <strong>0439 592 472</strong> for assistance.
+                </p>
+              </div>
+            </div>
+          ) : !matchedBooking ? (
+            <div style={{ background: '#FAF7F9', padding: '20px', borderRadius: '14px', textAlign: 'center', color: '#64748B', fontSize: '0.88rem' }}>
+              No active booking found matching <strong>#{trimmedInput}</strong>. Double-check your booking reference or contact us on WhatsApp at <strong>0439 592 472</strong>.
+            </div>
+          ) : (
+            <div>
+              <div style={{ background: '#FAF7F9', border: '1px solid rgba(27,6,26,0.08)', padding: '14px 18px', borderRadius: '14px', fontSize: '0.82rem', marginBottom: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div><strong>Booking #{matchedBooking.id}</strong> · <span style={{ color: '#D81B60', fontWeight: 700 }}>{matchedBooking.status}</span></div>
+                <div><strong>Items:</strong> {Array.isArray(matchedBooking.items) ? matchedBooking.items.join(', ') : matchedBooking.items}</div>
+                <div><strong>Schedule:</strong> {matchedBooking.eventDate}</div>
+                <div><strong>Location / Mode:</strong> {matchedBooking.city} · <strong>Total:</strong> ${matchedBooking.totalAUD} AUD ({matchedBooking.paymentStatus})</div>
+              </div>
+
+              <div className="tracking-timeline">
+                <div className="timeline-step completed">
+                  <div className="timeline-dot">✓</div>
+                  <div className="timeline-title">1. Booking Request Submitted</div>
+                  <div className="timeline-time">Received for {matchedBooking.customerName} · {matchedBooking.date || 'Logged in system'}</div>
                 </div>
 
-                <div className="tracking-timeline">
-                  <div className="timeline-step completed">
-                    <div className="timeline-dot">✓</div>
-                    <div className="timeline-title">Equipment sanitized and electrical safety tested</div>
-                    <div className="timeline-time">Murrumba Downs warehouse hub · Yesterday, 3:30 pm</div>
+                <div className={`timeline-step ${isConfirmedOrLater ? 'completed' : 'current'}`}>
+                  <div className="timeline-dot">{isConfirmedOrLater ? '✓' : '○'}</div>
+                  <div className="timeline-title">2. Owner Approval &amp; Confirmation</div>
+                  <div className="timeline-time">
+                    {isConfirmedOrLater
+                      ? 'Approved & confirmed by Icon Party Hire Owner'
+                      : 'Awaiting Owner review and payment confirmation'}
                   </div>
-                  <div className="timeline-step completed">
-                    <div className="timeline-dot">✓</div>
-                    <div className="timeline-title">Loaded and secured on Icon Mercedes Sprinter</div>
-                    <div className="timeline-time">Icon logistics hub · Today, 7:15 am AEST</div>
+                </div>
+
+                <div className={`timeline-step ${isDispatchedOrLater ? 'completed' : isConfirmedOrLater ? 'current' : ''}`}>
+                  <div className="timeline-dot">{isDispatchedOrLater ? '✓' : '○'}</div>
+                  <div className="timeline-title">3. Dispatched / Ready at Murrumba Downs Hub</div>
+                  <div className="timeline-time">
+                    {isDispatchedOrLater
+                      ? `Assigned to ${matchedBooking.carrier || 'Icon Dispatch'}`
+                      : 'Scheduled for your selected pickup / delivery window'}
                   </div>
-                  <div className="timeline-step current">
-                    <div className="timeline-dot">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10"></circle>
-                      </svg>
-                    </div>
-                    <div className="timeline-title">Status: {matchedBooking?.status || 'Confirmed & Scheduled for Delivery'}</div>
-                    <div className="timeline-time">Destination: {matchedBooking?.city || 'Greater Brisbane Venue'}</div>
+                </div>
+
+                <div className={`timeline-step ${isDeliveredOrLater ? 'completed' : ''}`}>
+                  <div className="timeline-dot">{isDeliveredOrLater ? '✓' : '○'}</div>
+                  <div className="timeline-title">4. Delivered / Collected &amp; Event Complete</div>
+                  <div className="timeline-time">
+                    {statusLower === 'returned'
+                      ? 'Equipment returned & security bond released'
+                      : isDeliveredOrLater
+                      ? 'Equipment delivered / handed over for celebration'
+                      : 'Pending event completion'}
                   </div>
                 </div>
               </div>
-            )
+            </div>
           )}
         </div>
       </div>

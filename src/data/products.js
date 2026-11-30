@@ -659,41 +659,8 @@ export const BRISBANE_STORE_INFO = {
   hireTerms: 'Standard 24h to 72h weekend hire rate. Fully insured with refundable security bonds.'
 };
 
-// Real Event Bookings for Admin Operations Panel
-export const INITIAL_ORDERS = [
-  {
-    id: 'IPH-AU-40912',
-    customerName: 'Sarah Jenkins',
-    email: 'sarah.j@gmail.com',
-    phone: '+61 412 890 234',
-    city: 'New Farm, Brisbane QLD',
-    eventDate: 'This Saturday, 4:00 PM',
-    eventType: '30th Birthday Soiree',
-    items: ['Pastel Pink Ripple Arch Trio (x1)', 'White Fluted Plinths (x1 Set)', 'Silver Cocktail Tables (x4)'],
-    totalAUD: 287,
-    status: 'Confirmed',
-    carrier: 'Icon Van 1 (Brisbane Delivery)',
-    tracking: 'IPH-DEL-88912',
-    date: 'Today, 10:15 AM',
-    paymentStatus: 'Paid ($100 Bond Held)'
-  },
-  {
-    id: 'IPH-AU-40911',
-    customerName: 'Marcus & Jessica Vance',
-    email: 'vance.wedding@outlook.com',
-    phone: '+61 423 109 455',
-    city: 'Paddington, Brisbane QLD',
-    eventDate: 'Next Saturday, 2:00 PM',
-    eventType: 'Wedding Reception',
-    items: ['Icon 6x3m Pop-Up Gazebo (x2)', 'White Tiffany Chairs (x60)', 'Festoon Lighting 20m (x2)'],
-    totalAUD: 780,
-    status: 'Confirmed',
-    carrier: 'Icon Truck 3 (Setup & Delivery)',
-    tracking: 'IPH-DEL-88911',
-    date: 'Yesterday, 3:40 PM',
-    paymentStatus: 'Paid ($250 Bond Held)'
-  }
-];
+// Real Event Bookings for Admin Operations Panel (Starts clean with zero fake demo orders)
+export const INITIAL_ORDERS = [];
 
 export function getProductPills(prod) {
   if (prod.pills && prod.pills.length > 0) return prod.pills;

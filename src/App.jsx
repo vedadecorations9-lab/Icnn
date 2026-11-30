@@ -169,17 +169,27 @@ function AppContent({
 
   const [cart, setCart] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('icon_cart')) || [{ productId: 'icon-01', qty: 1 }];
+      const saved = localStorage.getItem('icon_cart');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      return [];
     } catch {
-      return [{ productId: 'icon-01', qty: 1 }];
+      return [];
     }
   });
 
   const [wishlist, setWishlist] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('icon_wishlist')) || ['icon-03', 'icon-17'];
+      const saved = localStorage.getItem('icon_wishlist');
+      if (saved !== null) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      return [];
     } catch {
-      return ['icon-03', 'icon-17'];
+      return [];
     }
   });
 
@@ -219,19 +229,38 @@ function AppContent({
     return `${curr.symbol}${converted.toLocaleString()}`;
   };
 
-  // Cart Operations — Open to all visitors; sign-in required only when proceeding to checkout
+  // Cart Operations — Open to all visitors with real-time stock limit validation
   const handleAddToCart = (productId, qty = 1) => {
+    const prod = products.find(p => p.id === productId || p._id === productId);
+    const maxStock = typeof prod?.stock === 'number' ? prod.stock : 99;
+    if (maxStock <= 0) {
+      addToast(`Sorry, "${prod?.name || 'Equipment'}" is currently out of stock`, 'warning');
+      return;
+    }
+
+    let stockCapReached = false;
     setCart(prev => {
       const existing = prev.find(item => item.productId === productId);
       if (existing) {
+        const desiredQty = existing.qty + qty;
+        if (desiredQty > maxStock) {
+          stockCapReached = true;
+        }
+        const finalQty = Math.min(maxStock, desiredQty);
         return prev.map(item =>
-          item.productId === productId ? { ...item, qty: item.qty + qty } : item
+          item.productId === productId ? { ...item, qty: finalQty } : item
         );
       }
-      return [...prev, { productId, qty }];
+      const finalQty = Math.min(maxStock, qty);
+      if (qty > maxStock) stockCapReached = true;
+      return [...prev, { productId, qty: finalQty }];
     });
-    const prod = products.find(p => p.id === productId || p._id === productId);
-    addToast(`Added "${prod?.name || 'Equipment'}" to your Cart`, 'success');
+
+    if (stockCapReached) {
+      addToast(`Maximum available stock (${maxStock}) added for "${prod?.name || 'Equipment'}"`, 'warning');
+    } else {
+      addToast(`Added "${prod?.name || 'Equipment'}" to your Cart`, 'success');
+    }
   };
 
   const handleProceedToCheckout = () => {
@@ -253,11 +282,18 @@ function AppContent({
   };
 
   const handleUpdateCartQty = (productId, delta) => {
+    const prod = products.find(p => p.id === productId || p._id === productId);
+    const maxStock = typeof prod?.stock === 'number' ? prod.stock : 99;
+
     setCart(prev => {
       return prev
         .map(item => {
           if (item.productId === productId) {
             const nextQty = item.qty + delta;
+            if (nextQty > maxStock) {
+              addToast(`Only ${maxStock} unit${maxStock === 1 ? '' : 's'} available in stock`, 'warning');
+              return { ...item, qty: maxStock };
+            }
             return nextQty > 0 ? { ...item, qty: nextQty } : null;
           }
           return item;
@@ -296,11 +332,11 @@ function AppContent({
       eventType: orderData?.eventType || 'Delivery Hire (1–3 Days)',
       items: itemNames.length > 0 ? itemNames : ['Event Equipment Hire Package'],
       totalAUD: totalAUD > 0 ? totalAUD : 85,
-      status: 'Confirmed',
+      status: 'Pending Approval',
       carrier: orderData?.carrier || 'Icon Van 1 (Delivery)',
       tracking: `IPH-DEL-${Math.floor(10000 + Math.random() * 90000)}`,
-      date: 'Just now',
-      paymentStatus: `Paid ($${totalBondAUD} Bond Held)`
+      date: new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+      paymentStatus: `Payment Pending (+$${totalBondAUD} Bond)`
     };
 
     try {

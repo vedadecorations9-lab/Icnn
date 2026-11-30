@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Truck, MapPin, Check, Sparkles, ShieldCheck } from 'lucide-react';
+import { Truck, MapPin, Check, Sparkles, ShieldCheck, MessageCircle } from 'lucide-react';
 
 const TIME_SLOTS = [
   '07:00 AM',
@@ -16,6 +16,16 @@ const TIME_SLOTS = [
   '06:00 PM',
   '07:00 PM'
 ];
+
+function addDaysToIsoDate(isoDate, days) {
+  try {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days));
+    return dt.toISOString().split('T')[0];
+  } catch {
+    return isoDate;
+  }
+}
 
 export default function CheckoutModal({
   isOpen,
@@ -36,6 +46,11 @@ export default function CheckoutModal({
     d.setDate(d.getDate() + 3);
     return d.toISOString().split('T')[0];
   });
+  const [returnDate, setReturnDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 5);
+    return d.toISOString().split('T')[0];
+  });
   const [pickupTime, setPickupTime] = useState('09:00 AM');
   const [dropoffTime, setDropoffTime] = useState('05:00 PM');
   const [fullName, setFullName] = useState(user?.fullName || user?.firstName || '');
@@ -43,9 +58,20 @@ export default function CheckoutModal({
   const [address, setAddress] = useState('');
   const [suburb, setSuburb] = useState('');
   const [postcode, setPostcode] = useState('');
-  const [confirmedTotals, setConfirmedTotals] = useState({ subtotal: 0, bond: 50, total: 50 });
+  const [confirmedTotals, setConfirmedTotals] = useState({ subtotal: 0, bond: 50, total: 50, itemsSummary: '' });
 
   if (!isOpen) return null;
+
+  const todayIso = new Date().toISOString().split('T')[0];
+  const maxReturnIso = addDaysToIsoDate(hireDate, 3);
+
+  const handleHireDateChange = (newStartIso) => {
+    setHireDate(newStartIso);
+    const maxEnd = addDaysToIsoDate(newStartIso, 3);
+    if (returnDate < newStartIso || returnDate > maxEnd) {
+      setReturnDate(addDaysToIsoDate(newStartIso, 2));
+    }
+  };
 
   // Calculate order-level subtotal & bond ($50 if subtotal <= $500, $100 if subtotal > $500)
   const subtotalAUD = (Array.isArray(cart) ? cart : []).reduce((sum, item) => {
@@ -112,13 +138,28 @@ export default function CheckoutModal({
     );
   }
 
-  const formattedEventSchedule = `${hireDate} · Pickup: ${pickupTime} | Drop-off: ${dropoffTime}`;
+  const formattedEventSchedule = `Pickup: ${hireDate} (${pickupTime}) → Drop-off: ${returnDate} (${dropoffTime})`;
 
   const handleFinish = (e) => {
     if (e && e.preventDefault) e.preventDefault();
     const generated = `IPH-AU-${Math.floor(10000 + Math.random() * 90000)}`;
     setOrderId(generated);
-    setConfirmedTotals({ subtotal: subtotalAUD, bond: orderBondAUD, total: grandTotalAUD });
+    const itemsListStr = (Array.isArray(cart) ? cart : [])
+      .map((item) => {
+        const prod = item.product || (Array.isArray(products) ? products : []).find(
+          (p) => p.id === item.productId || p._id === item.productId
+        );
+        const qty = Number(item.quantity || item.qty || 1);
+        return `${prod?.name || 'Equipment'} (x${qty})`;
+      })
+      .join(', ');
+
+    setConfirmedTotals({
+      subtotal: subtotalAUD,
+      bond: orderBondAUD,
+      total: grandTotalAUD,
+      itemsSummary: itemsListStr
+    });
     const fullDeliveryLocation = [address.trim(), suburb.trim(), postcode.trim()]
       .filter(Boolean)
       .join(', ');
@@ -133,7 +174,7 @@ export default function CheckoutModal({
       eventDate: formattedEventSchedule,
       eventType: fulfillmentType === 'delivery' ? 'Delivery Hire (1–3 Days)' : 'Pickup (Free) · 1–3 Days',
       carrier: fulfillmentType === 'delivery' ? 'Icon Van 1 (Delivery)' : 'Customer Pickup (Murrumba Downs Warehouse)',
-      status: 'Confirmed',
+      status: 'Pending Approval',
       bondAUD: orderBondAUD
     });
     setStep(2);
@@ -143,6 +184,15 @@ export default function CheckoutModal({
     setStep(1);
     onClose();
   };
+
+  const whatsappConfirmUrl = `https://wa.me/61439592472?text=${encodeURIComponent(
+    `Hi Icon Party Hire! I just placed booking #${orderId}\n` +
+    `Name: ${fullName || 'Customer'}\n` +
+    `Items: ${confirmedTotals.itemsSummary || 'Event Equipment'}\n` +
+    `Schedule: ${formattedEventSchedule}\n` +
+    `Mode: ${fulfillmentType === 'delivery' ? `Delivery (${[address, suburb, postcode].filter(Boolean).join(', ')})` : 'Pickup (Free) - Murrumba Downs'}\n` +
+    `Hire Subtotal: $${confirmedTotals.subtotal} AUD + $${confirmedTotals.bond} AUD Refundable Bond`
+  )}`;
 
   return (
     <>
@@ -267,16 +317,31 @@ export default function CheckoutModal({
                 </div>
               </div>
 
-              {/* 5. Hire Date + Customer Pickup & Drop-off Time */}
-              <div className="form-field">
-                <label className="form-label">Hire Date</label>
-                <input
-                  type="date"
-                  className="form-input"
-                  value={hireDate}
-                  onChange={(e) => setHireDate(e.target.value)}
-                  required
-                />
+              {/* 5. Pickup Date & Drop-off Date (1-3 Days Hire Window) + Pickup & Drop-off Times */}
+              <div className="form-grid-2">
+                <div className="form-field">
+                  <label className="form-label">Pickup Date</label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    min={todayIso}
+                    value={hireDate}
+                    onChange={(e) => handleHireDateChange(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="form-label">Drop-off Date (1–3 Days)</label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    min={hireDate}
+                    max={maxReturnIso}
+                    value={returnDate}
+                    onChange={(e) => setReturnDate(e.target.value)}
+                    required
+                  />
+                </div>
               </div>
 
               <div className="form-grid-2">
@@ -357,7 +422,7 @@ export default function CheckoutModal({
                   <MapPin size={18} className="text-pink-600" />
                   <div>
                     <strong>Collection Location:</strong>
-                    <p>Icon Party Hire Dispatch Bay, Murrumba Downs QLD 4503. Selected Pickup: {pickupTime} · Drop-off: {dropoffTime}.</p>
+                    <p>Icon Party Hire Dispatch Bay, Murrumba Downs QLD 4503. Pickup: {hireDate} ({pickupTime}) · Drop-off: {returnDate} ({dropoffTime}).</p>
                   </div>
                 </div>
               )}
@@ -415,12 +480,12 @@ export default function CheckoutModal({
                   fontWeight: 700
                 }}
               >
-                Confirm Event Reservation · {formatPrice(grandTotalAUD)}
+                Submit Booking Request · {formatPrice(grandTotalAUD)}
               </button>
             </form>
           )}
 
-          {/* Step 2: Order Confirmed Screen */}
+          {/* Step 2: Order Submitted Screen */}
           {step === 2 && (
             <div className="checkout-step-pane active">
               <div className="order-success-screen" style={{ padding: '20px 8px' }}>
@@ -439,14 +504,14 @@ export default function CheckoutModal({
                   color: 'var(--color-primary)',
                   marginBottom: '10px'
                 }}>
-                  Celebration Hire Reserved
+                  Booking Request Submitted
                 </h2>
                 <div className="order-id-badge" style={{
                   borderColor: 'rgba(216, 27, 96, 0.3)',
                   color: '#D81B60',
                   background: 'rgba(216, 27, 96, 0.05)'
                 }}>
-                  Booking reference: #{orderId}
+                  Booking reference: #{orderId} · Status: Pending Owner Approval
                 </div>
 
                 <div className="order-summary-pill-row">
@@ -473,18 +538,38 @@ export default function CheckoutModal({
                   lineHeight: 1.6,
                   color: 'var(--color-text-muted)',
                   maxWidth: '460px',
-                  margin: '8px auto 20px auto'
+                  margin: '8px auto 18px auto'
                 }}>
-                  Your event equipment reservation has been placed. Our team will contact you directly to confirm your booking details.
+                  Your reservation request has been sent to the Owner for approval. We will confirm availability and payment details with you directly, or you can message us on WhatsApp now for instant confirmation.
                 </p>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={handleModalClose}
-                  style={{ minWidth: '220px', justifyContent: 'center' }}
-                >
-                  Return to Icon Party Hire
-                </button>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '340px', margin: '0 auto' }}>
+                  <a
+                    href={whatsappConfirmUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary"
+                    style={{
+                      background: '#25D366',
+                      borderColor: '#25D366',
+                      color: '#FFFFFF',
+                      textDecoration: 'none',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <MessageCircle size={17} />
+                    <span>Send Booking to Owner on WhatsApp</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={handleModalClose}
+                    style={{ justifyContent: 'center' }}
+                  >
+                    Return to Icon Party Hire
+                  </button>
+                </div>
               </div>
             </div>
           )}
