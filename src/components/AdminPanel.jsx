@@ -148,6 +148,58 @@ export default function AdminPanel({
     description: 'Commercial event party equipment range maintained in pristine condition.'
   };
   const [categoryFormData, setCategoryFormData] = useState(initialCategoryFormState);
+  const [catImageTabMode, setCatImageTabMode] = useState('upload'); // 'upload' | 'preset' | 'url'
+  const [isDraggingCatImage, setIsDraggingCatImage] = useState(false);
+  const [catImageMeta, setCatImageMeta] = useState({ fileName: '', fileSize: '' });
+  const catFileInputRef = useRef(null);
+  const quickCatFileInputRef = useRef(null);
+  const quickCatTargetRef = useRef(null);
+
+  const handleProcessCategoryImageFile = (file, directCategory = null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onToast?.('Please upload a valid image file (PNG, JPG, WEBP, SVG)', 'warning');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      onToast?.('Image is too large. Please select an image under 10MB', 'warning');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target.result;
+      const sizeFormatted = file.size > 1024 * 1024
+        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.round(file.size / 1024)} KB`;
+
+      if (directCategory) {
+        const count = products.filter(p => p.category === directCategory.id).length;
+        const updatedCat = {
+          ...directCategory,
+          id: directCategory.id || directCategory._id,
+          label: directCategory.label,
+          shortLabel: directCategory.shortLabel || directCategory.label,
+          tag: directCategory.tag || 'Event Essential',
+          startingPrice: Number(directCategory.startingPrice) || 50,
+          itemCount: count,
+          pills: Array.isArray(directCategory.pills) ? directCategory.pills : ['Commercial Grade', 'Brisbane Fleet'],
+          image: dataUrl,
+          description: directCategory.description || 'Commercial party hire equipment range.'
+        };
+        onUpdateCategory?.(updatedCat);
+        onToast?.(`Updated cover image for "${directCategory.label}"`, 'success');
+      } else {
+        setCategoryFormData(prev => ({ ...prev, image: dataUrl }));
+        setCatImageMeta({ fileName: file.name, fileSize: sizeFormatted });
+        onToast?.(`Cover image "${file.name}" loaded!`, 'success');
+      }
+    };
+    reader.onerror = () => {
+      onToast?.('Failed to process image file', 'error');
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Category Open Handlers
   const handleOpenCategoryCreate = () => {
@@ -155,6 +207,8 @@ export default function AdminPanel({
       ...initialCategoryFormState,
       id: `cat-${Date.now().toString().slice(-4)}`
     });
+    setCatImageTabMode('upload');
+    setCatImageMeta({ fileName: '', fileSize: '' });
     setIsCreateCategoryModalOpen(true);
   };
 
@@ -169,6 +223,8 @@ export default function AdminPanel({
       pills: Array.isArray(cat.pills) ? cat.pills.join(', ') : (cat.pills || ''),
       description: cat.description || ''
     });
+    setCatImageTabMode('upload');
+    setCatImageMeta({ fileName: `${cat.label || 'Category'} Cover`, fileSize: '' });
     setEditingCategory(cat);
   };
 
@@ -1694,6 +1750,21 @@ export default function AdminPanel({
                 </div>
               </div>
 
+              {/* Hidden Quick Cover Image File Input for Direct Category Card Upload */}
+              <input
+                ref={quickCatFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file && quickCatTargetRef.current) {
+                    handleProcessCategoryImageFile(file, quickCatTargetRef.current);
+                  }
+                  e.target.value = '';
+                }}
+              />
+
               {/* Categories Grid Deck */}
               <div className="admin-cat-deck">
                 {filteredCategories.map((cat) => {
@@ -1702,11 +1773,14 @@ export default function AdminPanel({
 
                   return (
                     <div key={cat.id} className="admin-cat-card">
-                      <div className="admin-cat-media">
+                      <div className="admin-cat-media" style={{ position: 'relative' }}>
                         <img
                           src={cat.image}
                           alt={cat.label}
                           className="admin-cat-img"
+                          onError={(e) => {
+                            e.currentTarget.src = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
+                          }}
                         />
                         <div className="admin-cat-badge-notch">
                           <span>{itemCount} Items</span>
@@ -1716,6 +1790,36 @@ export default function AdminPanel({
                             <span>{cat.tag}</span>
                           </div>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            quickCatTargetRef.current = cat;
+                            quickCatFileInputRef.current?.click();
+                          }}
+                          title={`Upload new cover image for ${cat.label}`}
+                          style={{
+                            position: 'absolute',
+                            bottom: '10px',
+                            right: '10px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '6px 12px',
+                            borderRadius: '9999px',
+                            background: 'rgba(27, 6, 26, 0.86)',
+                            color: '#FFFFFF',
+                            border: '1px solid rgba(255, 255, 255, 0.25)',
+                            fontSize: '0.73rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            backdropFilter: 'blur(8px)',
+                            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+                            zIndex: 3
+                          }}
+                        >
+                          <UploadCloud size={13} />
+                          <span>Change Cover</span>
+                        </button>
                       </div>
 
                       <div className="admin-cat-body">
@@ -3148,38 +3252,196 @@ export default function AdminPanel({
                   />
                 </div>
 
-                {/* Cover Image Selector */}
+                {/* Cover Image Studio (Upload File, Stock Library, or Image URL) */}
                 <div className="form-group full-width">
                   <label className="form-label">Category Cover Image *</label>
-                  <div className="modal-image-preview-group">
-                    <div className="modal-image-thumb-box">
-                      <img
-                        src={categoryFormData.image || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp'}
-                        alt="Category preview"
-                        onError={(e) => {
-                          e.currentTarget.src = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
-                        }}
-                      />
-                    </div>
-                    <div className="modal-image-inputs">
-                      <select
-                        value={categoryFormData.image}
-                        onChange={(e) => setCategoryFormData({ ...categoryFormData, image: e.target.value })}
-                        className="form-select mb-2"
-                      >
-                        {EQUIPMENT_IMAGE_OPTIONS.map((img, i) => (
-                          <option key={i} value={img.path}>{img.label}</option>
-                        ))}
-                      </select>
-                      <input
-                        type="text"
-                        className="form-input text-xs font-mono"
-                        placeholder="Or enter custom image path (/assets/images/...)"
-                        value={categoryFormData.image}
-                        onChange={(e) => setCategoryFormData({ ...categoryFormData, image: e.target.value })}
-                      />
-                    </div>
+
+                  {/* Image Mode Tabs */}
+                  <div className="admin-media-tab-strip" style={{ marginBottom: '10px' }}>
+                    <button
+                      type="button"
+                      className={`media-tab-btn ${catImageTabMode === 'upload' ? 'active' : ''}`}
+                      onClick={() => setCatImageTabMode('upload')}
+                    >
+                      <UploadCloud size={13} />
+                      <span>Upload / Drag &amp; Drop</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`media-tab-btn ${catImageTabMode === 'preset' ? 'active' : ''}`}
+                      onClick={() => setCatImageTabMode('preset')}
+                    >
+                      <Sparkles size={13} />
+                      <span>Stock Library ({EQUIPMENT_IMAGE_OPTIONS.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`media-tab-btn ${catImageTabMode === 'url' ? 'active' : ''}`}
+                      onClick={() => setCatImageTabMode('url')}
+                    >
+                      <ExternalLink size={13} />
+                      <span>Image URL</span>
+                    </button>
                   </div>
+
+                  {/* Hidden File Input for Category Modal */}
+                  <input
+                    ref={catFileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) {
+                        handleProcessCategoryImageFile(e.target.files[0]);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+
+                  {catImageTabMode === 'upload' && (
+                    <div>
+                      <div
+                        className={`admin-drag-dropzone ${isDraggingCatImage ? 'is-dragging' : ''}`}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (!isDraggingCatImage) setIsDraggingCatImage(true);
+                        }}
+                        onDragLeave={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (e.currentTarget.contains(e.relatedTarget)) return;
+                          setIsDraggingCatImage(false);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setIsDraggingCatImage(false);
+                          if (e.dataTransfer.files?.[0]) {
+                            handleProcessCategoryImageFile(e.dataTransfer.files[0]);
+                          }
+                        }}
+                        onClick={() => catFileInputRef.current?.click()}
+                      >
+                        <div className="admin-dropzone-icon-bubble">
+                          <UploadCloud size={20} />
+                        </div>
+                        <div className="admin-dropzone-title">
+                          {isDraggingCatImage ? 'Drop cover image here now' : 'Drag & drop category cover photo here'}
+                        </div>
+                        <div className="admin-dropzone-desc">
+                          or <span className="highlight-browse">browse from your device</span>
+                        </div>
+                        <div className="admin-dropzone-meta-chips">
+                          Supports PNG, JPG, WEBP, SVG up to 10MB
+                        </div>
+                      </div>
+
+                      {categoryFormData.image && (
+                        <div className="admin-uploaded-preview-card" style={{ marginTop: '10px' }}>
+                          <div className="admin-preview-thumb-stage">
+                            <img
+                              src={categoryFormData.image}
+                              alt="Category cover preview"
+                              className="admin-preview-img"
+                              onError={(e) => {
+                                e.currentTarget.src = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
+                              }}
+                            />
+                          </div>
+                          <div className="admin-preview-details">
+                            <div className="admin-preview-name-row">
+                              <span className="admin-preview-filename">
+                                {catImageMeta.fileName || 'Category Cover Image'}
+                              </span>
+                              {catImageMeta.fileSize && (
+                                <span className="admin-preview-filesize">{catImageMeta.fileSize}</span>
+                              )}
+                            </div>
+                            <p className="admin-preview-sub">
+                              Cover image ready for this category card.
+                            </p>
+                            <div className="admin-preview-actions">
+                              <button
+                                type="button"
+                                className="btn-admin-preview-action replace"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  catFileInputRef.current?.click();
+                                }}
+                              >
+                                <UploadCloud size={12} />
+                                <span>Upload New Photo</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-admin-preview-action remove"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCategoryFormData(prev => ({
+                                    ...prev,
+                                    image: '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp'
+                                  }));
+                                  setCatImageMeta({ fileName: 'Default Cover', fileSize: '' });
+                                }}
+                              >
+                                <Trash2 size={12} />
+                                <span>Reset Default</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {catImageTabMode === 'preset' && (
+                    <div className="modal-image-preview-group">
+                      <div className="modal-image-thumb-box">
+                        <img
+                          src={categoryFormData.image || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp'}
+                          alt="Category preview"
+                          onError={(e) => {
+                            e.currentTarget.src = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
+                          }}
+                        />
+                      </div>
+                      <div className="modal-image-inputs">
+                        <select
+                          value={categoryFormData.image}
+                          onChange={(e) => setCategoryFormData({ ...categoryFormData, image: e.target.value })}
+                          className="form-select mb-2"
+                        >
+                          {EQUIPMENT_IMAGE_OPTIONS.map((img, i) => (
+                            <option key={i} value={img.path}>{img.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {catImageTabMode === 'url' && (
+                    <div className="modal-image-preview-group">
+                      <div className="modal-image-thumb-box">
+                        <img
+                          src={categoryFormData.image || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp'}
+                          alt="Category preview"
+                          onError={(e) => {
+                            e.currentTarget.src = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
+                          }}
+                        />
+                      </div>
+                      <div className="modal-image-inputs">
+                        <input
+                          type="text"
+                          className="form-input text-xs font-mono"
+                          placeholder="Paste image URL or path (/assets/images/...)"
+                          value={categoryFormData.image}
+                          onChange={(e) => setCategoryFormData({ ...categoryFormData, image: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Specification Pills */}
