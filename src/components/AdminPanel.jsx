@@ -426,12 +426,21 @@ export default function AdminPanel({
   const rawBookings = propBookings && propBookings.length >= 0 ? propBookings : localBookings;
   const bookings = useMemo(
     () =>
-      rawBookings.filter(
-        b =>
-          (b.status || '').toLowerCase() !== 'rejected' &&
-          b.id !== 'IPH-AU-40912' &&
-          b.id !== 'IPH-AU-40911'
-      ),
+      rawBookings
+        .filter(
+          b =>
+            (b.status || '').toLowerCase() !== 'rejected' &&
+            b.id !== 'IPH-AU-40912' &&
+            b.id !== 'IPH-AU-40911'
+        )
+        .map(b => {
+          const rawItems = Array.isArray(b.items) ? b.items : [];
+          const cleanItems = rawItems.filter(it => !/^Equipment \(x\d+\)$/i.test(String(it).trim()));
+          return {
+            ...b,
+            items: cleanItems.length > 0 ? cleanItems : rawItems
+          };
+        }),
     [rawBookings]
   );
   const [bookingFilter, setBookingFilter] = useState('all');
@@ -968,7 +977,7 @@ export default function AdminPanel({
             <div className="nav-item-icon">
               <Calendar size={18} />
             </div>
-            <span className="nav-item-text">Weekend Bookings</span>
+            <span className="nav-item-text">Bookings</span>
             <span className="nav-item-badge">{bookings.length}</span>
           </button>
 

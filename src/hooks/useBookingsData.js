@@ -67,7 +67,7 @@ export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast
     try {
       const { _id, _creationTime, ...cleanBooking } = newBooking;
       await addMutation(cleanBooking);
-      onToast?.(`Booking request #${newBooking.id} submitted for Owner approval!`, 'success');
+      onToast?.(`Booking request #${newBooking.id} submitted!`, 'success');
     } catch (e) {
       console.error(e);
       onToast?.('Failed to create booking in cloud', 'warning');
@@ -138,7 +138,7 @@ export function useLocalBookingsStore(initialBookings = INITIAL_ORDERS, onToast)
 
   const handleAddBooking = (newBooking) => {
     setBookings((prev) => [newBooking, ...prev]);
-    onToast?.(`Booking request #${newBooking.id} submitted for Owner approval!`, 'success');
+    onToast?.(`Booking request #${newBooking.id} submitted!`, 'success');
   };
 
   const handleDeleteBooking = (bookingId) => {

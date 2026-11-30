@@ -144,15 +144,17 @@ export default function CheckoutModal({
     if (e && e.preventDefault) e.preventDefault();
     const generated = `IPH-AU-${Math.floor(10000 + Math.random() * 90000)}`;
     setOrderId(generated);
-    const itemsListStr = (Array.isArray(cart) ? cart : [])
+    const validCartItems = (Array.isArray(cart) ? cart : [])
       .map((item) => {
         const prod = item.product || (Array.isArray(products) ? products : []).find(
           (p) => p.id === item.productId || p._id === item.productId
         );
+        if (!prod || !prod.name) return null;
         const qty = Number(item.quantity || item.qty || 1);
-        return `${prod?.name || 'Equipment'} (x${qty})`;
+        return `${prod.name} (x${qty})`;
       })
-      .join(', ');
+      .filter(Boolean);
+    const itemsListStr = validCartItems.join(', ');
 
     setConfirmedTotals({
       subtotal: subtotalAUD,
@@ -283,7 +285,7 @@ export default function CheckoutModal({
                   </div>
                   <div className="fulfillment-copy">
                     <span className="fulfillment-title">Pickup (Free)</span>
-                    <span className="fulfillment-sub">Murrumba Downs Dispatch Bay 4503</span>
+                    <span className="fulfillment-sub">Murrumba Downs 4503</span>
                   </div>
                   <div className="fulfillment-radio-dot">
                     {fulfillmentType === 'pickup' && <span className="dot-inner" />}
@@ -422,7 +424,7 @@ export default function CheckoutModal({
                   <MapPin size={18} className="text-pink-600" />
                   <div>
                     <strong>Collection Location:</strong>
-                    <p>Icon Party Hire Dispatch Bay, Murrumba Downs QLD 4503. Pickup: {hireDate} ({pickupTime}) · Drop-off: {returnDate} ({dropoffTime}).</p>
+                    <p>Murrumba Downs QLD 4503. Pickup: {hireDate} ({pickupTime}) · Drop-off: {returnDate} ({dropoffTime}).</p>
                   </div>
                 </div>
               )}
@@ -511,7 +513,7 @@ export default function CheckoutModal({
                   color: '#D81B60',
                   background: 'rgba(216, 27, 96, 0.05)'
                 }}>
-                  Booking reference: #{orderId} · Status: Pending Owner Approval
+                  Booking reference: #{orderId} · Status: Pending Approval
                 </div>
 
                 <div className="order-summary-pill-row">
@@ -540,7 +542,7 @@ export default function CheckoutModal({
                   maxWidth: '460px',
                   margin: '8px auto 18px auto'
                 }}>
-                  Your reservation request has been sent to the Owner for approval. We will confirm availability and payment details with you directly, or you can message us on WhatsApp now for instant confirmation.
+                  Your reservation request has been submitted for approval. We will confirm availability and payment details with you directly, or you can message us on WhatsApp now for instant confirmation.
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '340px', margin: '0 auto' }}>
@@ -558,7 +560,7 @@ export default function CheckoutModal({
                     }}
                   >
                     <MessageCircle size={17} />
-                    <span>Send Booking to Owner on WhatsApp</span>
+                    <span>Send Booking on WhatsApp</span>
                   </a>
 
                   <button

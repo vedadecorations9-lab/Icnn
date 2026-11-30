@@ -307,19 +307,34 @@ function AppContent({
     addToast('Item removed from Cart', 'info');
   };
 
+  // Automatically prune any deleted/stale product IDs from cart once live products list is available
+  useEffect(() => {
+    if (!isRealtime || !Array.isArray(products) || products.length === 0) return;
+    setCart(prev => {
+      const valid = prev.filter(item =>
+        products.some(p => p.id === item.productId || p._id === item.productId)
+      );
+      return valid.length === prev.length ? prev : valid;
+    });
+  }, [isRealtime, products]);
+
   const handleCompleteOrder = (orderData) => {
-    const totalAUD = cart.reduce((sum, item) => {
-      const prod = item.product || products.find(p => p.id === item.productId || p._id === item.productId);
-      const qty = item.quantity || item.qty || 1;
-      return sum + (Number(prod?.priceAUD) || 0) * qty;
-    }, 0);
+    const validCartEntries = cart
+      .map(item => {
+        const prod = item.product || products.find(p => p.id === item.productId || p._id === item.productId);
+        if (!prod || !prod.name) return null;
+        const qty = Number(item.quantity || item.qty || 1);
+        return { prod, qty };
+      })
+      .filter(Boolean);
+
+    const totalAUD = validCartEntries.reduce(
+      (sum, entry) => sum + (Number(entry.prod.priceAUD) || 0) * entry.qty,
+      0
+    );
     // Order-level bond only: $50 for orders under $500, $100 for orders over $500
     const totalBondAUD = totalAUD > 500 ? 100 : 50;
-    const itemNames = cart.map(item => {
-      const prod = item.product || products.find(p => p.id === item.productId || p._id === item.productId);
-      const qty = item.quantity || item.qty || 1;
-      return `${prod?.name || 'Equipment'} (x${qty})`;
-    });
+    const itemNames = validCartEntries.map(entry => `${entry.prod.name} (x${entry.qty})`);
     const userEmail = authUser?.primaryEmailAddress?.emailAddress || orderData?.email || 'customer@eventhire.com.au';
 
     const newBooking = {
@@ -330,8 +345,8 @@ function AppContent({
       city: orderData?.city || 'Brisbane QLD',
       eventDate: orderData?.eventDate || 'Upcoming Weekend',
       eventType: orderData?.eventType || 'Delivery Hire (1–3 Days)',
-      items: itemNames.length > 0 ? itemNames : ['Event Equipment Hire Package'],
-      totalAUD: totalAUD > 0 ? totalAUD : 85,
+      items: itemNames,
+      totalAUD: totalAUD,
       status: 'Pending Approval',
       carrier: orderData?.carrier || 'Icon Van 1 (Delivery)',
       tracking: `IPH-DEL-${Math.floor(10000 + Math.random() * 90000)}`,
