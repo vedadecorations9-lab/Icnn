@@ -1,8 +1,37 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery, useMutation } from 'convex/react';
 import { api } from '../../convex/_generated/api';
-import { isConvexConfigured } from '../convexClient';
 import { PRODUCTS } from '../data/products';
+
+const DEFAULT_FALLBACK_IMAGE = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
+
+function sanitizeProductForConvex(prod) {
+  const price = Number(prod.priceAUD) || 50;
+  return {
+    id: String(prod.id || `icon-${Date.now().toString().slice(-4)}`),
+    name: String(prod.name || 'Event Equipment').trim(),
+    category: String(prod.category || 'gazebo'),
+    categoryLabel: String(prod.categoryLabel || 'Gazebo'),
+    priceAUD: price,
+    priceINR: Number(prod.priceINR) || Math.round(price / 0.0185),
+    originalAUD: Number(prod.originalAUD) || Math.round(price * 1.25),
+    discount: String(prod.discount || '-20%'),
+    rating: Number(prod.rating) || 5.0,
+    reviewsCount: Number(prod.reviewsCount) || 1,
+    badge: String(prod.badge || 'Popular Hire'),
+    badgeType: String(prod.badgeType || 'badge-gold'),
+    image: String(prod.image || DEFAULT_FALLBACK_IMAGE),
+    description: String(prod.description || 'Commercial-grade party hire equipment maintained in pristine condition in our Brisbane warehouse.'),
+    origin: String(prod.origin || 'Icon Warehouse Hub · Murrumba Downs QLD'),
+    material: String(prod.material || 'Commercial Heavy-Duty Specification'),
+    dimensions: String(prod.dimensions || 'Commercial Event Spec'),
+    hirePeriod: String(prod.hirePeriod || '1–3 Days Hire'),
+    bondAUD: Number(prod.bondAUD) || 50,
+    stock: typeof prod.stock === 'number' && !Number.isNaN(prod.stock) ? Math.max(0, Math.round(prod.stock)) : (parseInt(prod.stock, 10) || 5),
+    sku: String(prod.sku || `IPH-AU-${Math.floor(100 + Math.random() * 900)}`),
+    pills: Array.isArray(prod.pills) ? prod.pills.map(String) : [String(prod.categoryLabel || 'Event Hire'), 'Brisbane Warehouse']
+  };
+}
 
 // 1. Hook used when Convex Cloud URL is connected via Vercel
 export function useConvexStore(initialProducts = PRODUCTS, onToast) {
@@ -16,6 +45,7 @@ export function useConvexStore(initialProducts = PRODUCTS, onToast) {
 
   const hasSeededRef = useRef(false);
   const [optimisticDeletedIds, setOptimisticDeletedIds] = useState(() => new Set());
+  const [optimisticAddedItems, setOptimisticAddedItems] = useState([]);
 
   // Auto-seed default products into Convex on very first deployment ONLY
   useEffect(() => {
@@ -28,13 +58,11 @@ export function useConvexStore(initialProducts = PRODUCTS, onToast) {
       return;
     }
 
-    // Database is empty (length === 0)
     let isInitialized = false;
     try {
       isInitialized = localStorage.getItem('icon_catalog_initialized') === 'true';
     } catch {}
 
-    // Only seed if this is truly the first brand-new launch, never re-seed after intentional deletions
     if (!isInitialized && !hasSeededRef.current && typeof seedMutation === 'function') {
       hasSeededRef.current = true;
       try {
@@ -48,71 +76,81 @@ export function useConvexStore(initialProducts = PRODUCTS, onToast) {
     }
   }, [convexItems, initialProducts, seedMutation, onToast]);
 
-  // Compute live products: when Convex items array is available (even if length is 0), respect it!
+  // Compute live products: merge optimistic additions and filter optimistic deletions
   const products = useMemo(() => {
-    if (!Array.isArray(convexItems)) {
-      // Still loading initial connection
-      return initialProducts;
-    }
-    return convexItems.filter(p => !optimisticDeletedIds.has(p.id) && !optimisticDeletedIds.has(p._id));
-  }, [convexItems, initialProducts, optimisticDeletedIds]);
+    const baseList = Array.isArray(convexItems) ? convexItems : initialProducts;
+    const existingIds = new Set(baseList.flatMap(p => [p.id, p._id].filter(Boolean)));
+    const pendingAdditions = optimisticAddedItems.filter(p => !existingIds.has(p.id));
+    return [...pendingAdditions, ...baseList].filter(
+      p => !optimisticDeletedIds.has(p.id) && !optimisticDeletedIds.has(p._id)
+    );
+  }, [convexItems, initialProducts, optimisticDeletedIds, optimisticAddedItems]);
 
   const handleAdd = async (newProd) => {
+    const cleanProd = sanitizeProductForConvex(newProd);
+    setOptimisticAddedItems(prev => [cleanProd, ...prev.filter(p => p.id !== cleanProd.id)]);
+    setOptimisticDeletedIds(prev => {
+      const next = new Set(prev);
+      next.delete(cleanProd.id);
+      return next;
+    });
+
     try {
-      const { _id, _creationTime, ...cleanProd } = newProd;
       await addMutation(cleanProd);
-      if (cleanProd.id) {
-        setOptimisticDeletedIds(prev => {
-          const next = new Set(prev);
-          next.delete(cleanProd.id);
-          return next;
-        });
-      }
-      onToast?.(`Added "${newProd.name}" to cloud database`, 'gold');
+      onToast?.(`Added "${cleanProd.name}" to cloud database`, 'gold');
     } catch (e) {
-      console.error(e);
-      onToast?.('Failed to add to Convex cloud', 'warning');
+      console.error('Convex products:add error:', e);
+      setOptimisticAddedItems(prev => prev.filter(p => p.id !== cleanProd.id));
+      onToast?.(`Failed to add "${cleanProd.name}": ${e?.message || 'Cloud error'}`, 'warning');
     }
   };
 
   const handleUpdate = async (updatedProd) => {
+    const cleanProd = sanitizeProductForConvex(updatedProd);
+    const targetId = updatedProd.id || updatedProd._id || cleanProd.id;
     try {
       await updateMutation({
-        id: updatedProd.id || updatedProd._id,
-        name: updatedProd.name,
-        category: updatedProd.category,
-        categoryLabel: updatedProd.categoryLabel,
-        priceAUD: updatedProd.priceAUD,
-        bondAUD: updatedProd.bondAUD,
-        stock: updatedProd.stock,
-        sku: updatedProd.sku,
-        badge: updatedProd.badge,
-        image: updatedProd.image,
-        description: updatedProd.description,
-        material: updatedProd.material,
-        dimensions: updatedProd.dimensions,
-        hirePeriod: updatedProd.hirePeriod
+        id: String(targetId),
+        name: cleanProd.name,
+        category: cleanProd.category,
+        categoryLabel: cleanProd.categoryLabel,
+        priceAUD: cleanProd.priceAUD,
+        bondAUD: cleanProd.bondAUD,
+        stock: cleanProd.stock,
+        sku: cleanProd.sku,
+        badge: cleanProd.badge,
+        image: cleanProd.image,
+        description: cleanProd.description,
+        material: cleanProd.material,
+        dimensions: cleanProd.dimensions,
+        hirePeriod: cleanProd.hirePeriod
       });
-      onToast?.(`Updated "${updatedProd.name}" in real-time`, 'gold');
+      onToast?.(`Updated "${cleanProd.name}" in real-time`, 'gold');
     } catch (e) {
-      console.error(e);
-      onToast?.('Failed to update in Convex cloud', 'warning');
+      console.error('Convex products:update error:', e);
+      onToast?.(`Failed to update "${cleanProd.name}" in cloud`, 'warning');
     }
   };
 
   const handleDelete = async (prodId) => {
     if (!prodId) return;
-    // 1. Instantly hide item from UI optimistically so deletion feels instantaneous
-    setOptimisticDeletedIds(prev => new Set([...prev, prodId]));
+    const matched = products.find(p => p.id === prodId || p._id === prodId);
+    const idsToDelete = [prodId, matched?.id, matched?._id].filter(Boolean);
+
+    setOptimisticDeletedIds(prev => new Set([...prev, ...idsToDelete]));
+    setOptimisticAddedItems(prev => prev.filter(p => !idsToDelete.includes(p.id)));
+
     try {
-      await removeMutation({ id: prodId });
+      await removeMutation({ id: String(matched?.id || prodId) });
+      if (matched?._id && matched._id !== matched.id) {
+        await removeMutation({ id: String(matched._id) }).catch(() => {});
+      }
       onToast?.('Removed equipment from cloud database', 'gold');
     } catch (e) {
-      console.error(e);
-      // Revert optimistic delete on error
+      console.error('Convex products:remove error:', e);
       setOptimisticDeletedIds(prev => {
         const next = new Set(prev);
-        next.delete(prodId);
+        idsToDelete.forEach(id => next.delete(id));
         return next;
       });
       onToast?.('Failed to delete from Convex cloud', 'warning');
@@ -121,7 +159,7 @@ export function useConvexStore(initialProducts = PRODUCTS, onToast) {
 
   const handleUpdateStock = async (id, newStock) => {
     try {
-      await updateStockMutation({ id, stock: newStock });
+      await updateStockMutation({ id: String(id), stock: Math.max(0, Number(newStock) || 0) });
       onToast?.('Cloud stock inventory updated', 'gold');
     } catch (e) {
       console.error(e);
@@ -131,6 +169,7 @@ export function useConvexStore(initialProducts = PRODUCTS, onToast) {
   const handleReset = async () => {
     try {
       setOptimisticDeletedIds(new Set());
+      setOptimisticAddedItems([]);
       if (typeof resetMutation === 'function') {
         await resetMutation({ defaultProducts: initialProducts });
       } else {
@@ -148,7 +187,7 @@ export function useConvexStore(initialProducts = PRODUCTS, onToast) {
 
   return {
     products,
-    isRealtime: true,
+    isRealtime: Array.isArray(convexItems),
     handleAdd,
     handleUpdate,
     handleDelete,
@@ -181,13 +220,14 @@ export function useLocalStore(initialProducts = PRODUCTS, onToast) {
   }, [products]);
 
   const handleAdd = (newProd) => {
-    setProducts(prev => [newProd, ...prev]);
-    onToast?.(`Added "${newProd.name}" to Brisbane catalog`, 'gold');
+    const cleanProd = sanitizeProductForConvex(newProd);
+    setProducts(prev => [cleanProd, ...prev]);
+    onToast?.(`Added "${cleanProd.name}" to Brisbane catalog`, 'gold');
   };
 
   const handleUpdate = (updatedProd) => {
     setProducts(prev =>
-      prev.map(p => ((p.id === updatedProd.id || (p._id && p._id === updatedProd._id)) ? updatedProd : p))
+      prev.map(p => ((p.id === updatedProd.id || (p._id && p._id === updatedProd._id)) ? { ...p, ...updatedProd } : p))
     );
     onToast?.(`Updated "${updatedProd.name}" successfully`, 'gold');
   };

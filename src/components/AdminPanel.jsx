@@ -155,23 +155,73 @@ export default function AdminPanel({
   const quickCatFileInputRef = useRef(null);
   const quickCatTargetRef = useRef(null);
 
-  const handleProcessCategoryImageFile = (file, directCategory = null) => {
+  // Automatic HTML5 Canvas Image Compressor so even 10-20MB camera photos fit well under Convex Cloud's 1MB limit
+  const compressImageToDataUrl = (file, maxDimension = 1080) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read image file'));
+      reader.onload = (ev) => {
+        const rawDataUrl = ev.target.result;
+        // SVG files don't need raster canvas compression if already small
+        if (file.type === 'image/svg+xml' && rawDataUrl.length < 400000) {
+          resolve(rawDataUrl);
+          return;
+        }
+        const img = new window.Image();
+        img.onerror = () => resolve(rawDataUrl);
+        img.onload = () => {
+          try {
+            let width = img.naturalWidth || img.width || 1000;
+            let height = img.naturalHeight || img.height || 1000;
+            if (width > maxDimension || height > maxDimension) {
+              if (width >= height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            // Try high-clarity WebP first, then fallback to JPEG if larger than 380KB
+            let compressed = canvas.toDataURL('image/webp', 0.82);
+            if (!compressed.startsWith('data:image/webp') || compressed.length > 420000) {
+              compressed = canvas.toDataURL('image/jpeg', 0.78);
+            }
+            if (compressed.length > 480000) {
+              compressed = canvas.toDataURL('image/jpeg', 0.62);
+            }
+            resolve(compressed);
+          } catch {
+            resolve(rawDataUrl);
+          }
+        };
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleProcessCategoryImageFile = async (file, directCategory = null) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       onToast?.('Please upload a valid image file (PNG, JPG, WEBP, SVG)', 'warning');
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      onToast?.('Image is too large. Please select an image under 10MB', 'warning');
+    if (file.size > 25 * 1024 * 1024) {
+      onToast?.('Image is too large. Please select an image under 25MB', 'warning');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const dataUrl = ev.target.result;
-      const sizeFormatted = file.size > 1024 * 1024
-        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-        : `${Math.round(file.size / 1024)} KB`;
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 1080);
+      const compressedKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+      const sizeFormatted = `${compressedKb} KB (Optimized)`;
 
       if (directCategory) {
         const count = products.filter(p => p.category === directCategory.id).length;
@@ -192,13 +242,11 @@ export default function AdminPanel({
       } else {
         setCategoryFormData(prev => ({ ...prev, image: dataUrl }));
         setCatImageMeta({ fileName: file.name, fileSize: sizeFormatted });
-        onToast?.(`Cover image "${file.name}" loaded!`, 'success');
+        onToast?.(`Cover image "${file.name}" optimized & ready!`, 'success');
       }
-    };
-    reader.onerror = () => {
+    } catch {
       onToast?.('Failed to process image file', 'error');
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   // Category Open Handlers
@@ -510,37 +558,31 @@ export default function AdminPanel({
     setIsCreateBookingModalOpen(false);
   };
 
-  // Helper to process dropped or chosen image file
-  const handleProcessImageFile = (file) => {
+  // Helper to process dropped or chosen product image file (auto-compressed for Convex Cloud)
+  const handleProcessImageFile = async (file) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
       onToast?.('Please upload a valid image file (PNG, JPG, WEBP, SVG)', 'warning');
       return;
     }
-    // 10MB limit check
-    if (file.size > 10 * 1024 * 1024) {
-      onToast?.('Image is too large. Please select an image under 10MB', 'warning');
+    if (file.size > 25 * 1024 * 1024) {
+      onToast?.('Image is too large. Please select an image under 25MB', 'warning');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target.result;
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 1080);
       setFormData(prev => ({ ...prev, image: dataUrl }));
-      const sizeFormatted = file.size > 1024 * 1024
-        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-        : `${Math.round(file.size / 1024)} KB`;
+      const compressedKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
       setImageMeta({
         fileName: file.name,
-        fileSize: sizeFormatted,
+        fileSize: `${compressedKb} KB (Optimized)`,
         isCustomFile: true
       });
-      onToast?.(`Image "${file.name}" uploaded successfully!`, 'success');
-    };
-    reader.onerror = () => {
+      onToast?.(`Image "${file.name}" optimized & uploaded!`, 'success');
+    } catch {
       onToast?.('Failed to process image file', 'error');
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   // Drag & Drop handlers
@@ -3069,34 +3111,32 @@ export default function AdminPanel({
       )}
 
       {/* =====================================================================
-         6. CATEGORY SAFETY DELETE WARNING MODAL
+         6. CATEGORY SAFETY DELETE WARNING MODAL (With Direct Force-Delete Options)
          ===================================================================== */}
       {categoryDeleteWarning && (
         <div className="admin-modal-backdrop" onClick={() => setCategoryDeleteWarning(null)}>
-          <div className="admin-confirm-modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px' }}>
+          <div className="admin-confirm-modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '540px' }}>
             <div className="confirm-icon-bubble" style={{ background: '#FEF3C7', color: '#D97706' }}>
               <AlertTriangle size={32} />
             </div>
             <h3 className="confirm-title">
-              Cannot Delete Category "{categoryDeleteWarning.category.label}"
+              Delete Category "{categoryDeleteWarning.category.label}"?
             </h3>
             <p className="confirm-desc" style={{ fontSize: '0.9rem', lineHeight: '1.5' }}>
-              There are currently <strong>{categoryDeleteWarning.count}</strong> equipment items assigned to this category in your catalog (including <em>{categoryDeleteWarning.sampleNames.join(', ')}</em>).
+              There are currently <strong>{categoryDeleteWarning.count}</strong> equipment items assigned to this category (including <em>{categoryDeleteWarning.sampleNames.join(', ')}</em>). How would you like to proceed?
             </p>
-            <div style={{ padding: '12px 16px', background: '#FFFBEB', borderRadius: '12px', border: '1px solid #FDE68A', marginBottom: '20px', fontSize: '0.8125rem', color: '#92400E', lineHeight: '1.5', textAlign: 'left' }}>
-              💡 <strong>Safety Recommendation:</strong> To maintain catalog integrity and prevent orphaned products, please reassign or delete these items in the <strong>Equipment Items</strong> section before deleting this category.
-            </div>
-            <div className="confirm-actions modal-action-stack" style={{ justifyContent: 'flex-end', gap: '10px' }}>
+            <div className="confirm-actions modal-action-stack" style={{ justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn-outline-cancel"
                 onClick={() => setCategoryDeleteWarning(null)}
               >
-                Close
+                Cancel
               </button>
               <button
                 type="button"
                 className="admin-btn-primary"
+                style={{ background: '#475569' }}
                 onClick={() => {
                   setSelectedCategory(categoryDeleteWarning.category.id);
                   setActiveTab('inventory');
@@ -3104,7 +3144,33 @@ export default function AdminPanel({
                 }}
               >
                 <Package size={15} />
-                <span>View Equipment in this Category ({categoryDeleteWarning.count})</span>
+                <span>View Items ({categoryDeleteWarning.count})</span>
+              </button>
+              <button
+                type="button"
+                className="btn-danger-confirm"
+                onClick={() => {
+                  const catId = categoryDeleteWarning.category.id || categoryDeleteWarning.category._id;
+                  onDeleteCategory?.(catId);
+                  setCategoryDeleteWarning(null);
+                }}
+              >
+                Delete Category Card Only
+              </button>
+              <button
+                type="button"
+                className="btn-danger-confirm"
+                style={{ background: '#991B1B' }}
+                onClick={() => {
+                  const cat = categoryDeleteWarning.category;
+                  const catId = cat.id || cat._id;
+                  const linked = products.filter(p => p.category === cat.id || p.category === catId);
+                  linked.forEach(p => onDeleteProduct?.(p.id || p._id));
+                  onDeleteCategory?.(catId);
+                  setCategoryDeleteWarning(null);
+                }}
+              >
+                Delete Category &amp; {categoryDeleteWarning.count} Items
               </button>
             </div>
           </div>
