@@ -76,15 +76,15 @@ export function useConvexStore(initialProducts = PRODUCTS, onToast) {
     }
   }, [convexItems, initialProducts, seedMutation, onToast]);
 
-  // Compute live products: merge optimistic additions and filter optimistic deletions
+  // Compute live products: never flash old demo initialProducts while Convex is connecting
   const products = useMemo(() => {
-    const baseList = Array.isArray(convexItems) ? convexItems : initialProducts;
+    const baseList = Array.isArray(convexItems) ? convexItems : [];
     const existingIds = new Set(baseList.flatMap(p => [p.id, p._id].filter(Boolean)));
     const pendingAdditions = optimisticAddedItems.filter(p => !existingIds.has(p.id));
     return [...pendingAdditions, ...baseList].filter(
       p => !optimisticDeletedIds.has(p.id) && !optimisticDeletedIds.has(p._id)
     );
-  }, [convexItems, initialProducts, optimisticDeletedIds, optimisticAddedItems]);
+  }, [convexItems, optimisticDeletedIds, optimisticAddedItems]);
 
   const handleAdd = async (newProd) => {
     const cleanProd = sanitizeProductForConvex(newProd);

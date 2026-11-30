@@ -70,7 +70,7 @@ export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [
             Track Event Hire Booking
           </h3>
           <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', marginBottom: '16px' }}>
-            Enter your Booking ID to check live Owner approval and dispatch status.
+            Enter your Booking ID to check live approval and dispatch status.
           </p>
 
           {myOrderIds.length > 0 && (
@@ -145,7 +145,7 @@ export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [
             <div>
               <div style={{ background: '#FAF7F9', border: '1px solid rgba(27,6,26,0.08)', padding: '14px 18px', borderRadius: '14px', fontSize: '0.82rem', marginBottom: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <div><strong>Booking #{matchedBooking.id}</strong> · <span style={{ color: '#D81B60', fontWeight: 700 }}>{matchedBooking.status}</span></div>
-                <div><strong>Items:</strong> {Array.isArray(matchedBooking.items) ? matchedBooking.items.join(', ') : matchedBooking.items}</div>
+                <div><strong>Items:</strong> {Array.isArray(matchedBooking.items) ? matchedBooking.items.filter(it => !/^Equipment \(x\d+\)$/i.test(String(it).trim())).join(', ') : matchedBooking.items}</div>
                 <div><strong>Schedule:</strong> {matchedBooking.eventDate}</div>
                 <div><strong>Location / Mode:</strong> {matchedBooking.city} · <strong>Total:</strong> ${matchedBooking.totalAUD} AUD ({matchedBooking.paymentStatus})</div>
               </div>
@@ -159,11 +159,11 @@ export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [
 
                 <div className={`timeline-step ${isConfirmedOrLater ? 'completed' : 'current'}`}>
                   <div className="timeline-dot">{isConfirmedOrLater ? '✓' : '○'}</div>
-                  <div className="timeline-title">2. Owner Approval &amp; Confirmation</div>
+                  <div className="timeline-title">2. Booking Approval &amp; Confirmation</div>
                   <div className="timeline-time">
                     {isConfirmedOrLater
-                      ? 'Approved & confirmed by Icon Party Hire Owner'
-                      : 'Awaiting Owner review and payment confirmation'}
+                      ? 'Approved & confirmed by Icon Party Hire'
+                      : 'Awaiting review and payment confirmation'}
                   </div>
                 </div>
 

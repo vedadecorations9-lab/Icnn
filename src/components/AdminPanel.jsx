@@ -436,9 +436,16 @@ export default function AdminPanel({
         .map(b => {
           const rawItems = Array.isArray(b.items) ? b.items : [];
           const cleanItems = rawItems.filter(it => !/^Equipment \(x\d+\)$/i.test(String(it).trim()));
+          const statusLower = (b.status || '').toLowerCase();
+          const rawPay = b.paymentStatus || '';
+          const cleanPay =
+            statusLower !== 'pending approval' && rawPay.startsWith('Payment Pending')
+              ? rawPay.replace('Payment Pending', 'Confirmed')
+              : rawPay;
           return {
             ...b,
-            items: cleanItems.length > 0 ? cleanItems : rawItems
+            items: cleanItems.length > 0 ? cleanItems : rawItems,
+            paymentStatus: cleanPay
           };
         }),
     [rawBookings]
@@ -1013,20 +1020,6 @@ export default function AdminPanel({
           >
             <LogOut size={16} />
             <span>Return to Store</span>
-          </button>
-
-          <button
-            type="button"
-            className="admin-reset-catalog-btn"
-            onClick={() => {
-              if (window.confirm('Reset equipment inventory back to the default Brisbane catalog?')) {
-                onResetProducts?.();
-              }
-            }}
-            title="Reset any added or modified items back to default"
-          >
-            <RotateCcw size={13} />
-            <span>Reset Catalog to Defaults</span>
           </button>
         </div>
 

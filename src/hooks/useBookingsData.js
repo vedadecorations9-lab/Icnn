@@ -38,11 +38,24 @@ export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast
     const source = Array.isArray(convexItems) ? convexItems : initialBookings;
     return source
       .filter((b) => !LEGACY_DEMO_ORDER_IDS.has(b.id))
-      .map((b) =>
-        optimisticRejectedIds.has(b.id) || optimisticRejectedIds.has(b._id)
-          ? { ...b, status: 'Rejected' }
-          : b
-      );
+      .map((b) => {
+        const rawItems = Array.isArray(b.items) ? b.items : [];
+        const cleanItems = rawItems.filter((it) => !/^Equipment \(x\d+\)$/i.test(String(it).trim()));
+        const nextStatus =
+          optimisticRejectedIds.has(b.id) || optimisticRejectedIds.has(b._id)
+            ? 'Rejected'
+            : b.status;
+        let payStatus = b.paymentStatus || 'Confirmed (+$50 Bond)';
+        if ((nextStatus || '').toLowerCase() !== 'pending approval' && payStatus.toLowerCase().startsWith('payment pending')) {
+          payStatus = payStatus.replace(/payment pending/i, 'Confirmed');
+        }
+        return {
+          ...b,
+          status: nextStatus,
+          items: cleanItems.length > 0 ? cleanItems : rawItems,
+          paymentStatus: payStatus
+        };
+      });
   }, [convexItems, initialBookings, optimisticRejectedIds]);
 
   const handleUpdateBookingStatus = async (bookingId, newStatus) => {
