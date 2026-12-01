@@ -97,9 +97,6 @@ export default function QuickViewModal({
               <div className="qv-price-main">
                 <span className="qv-price-amount">{formatPrice(priceVal)}</span>
                 <span className="qv-price-period">/ 1–3 Days Hire</span>
-                {product.originalAUD && Number(product.originalAUD) > priceVal && (
-                  <span className="qv-price-original">${product.originalAUD} AUD</span>
-                )}
               </div>
             </div>
 
