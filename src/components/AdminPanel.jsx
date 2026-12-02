@@ -386,8 +386,9 @@ export default function AdminPanel({
     stock: 10,
     sku: '',
     image: '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp',
+    images: [],
     badge: 'Popular Hire',
-    hirePeriod: '24–72 Hours Flexible Weekend Hire',
+    hirePeriod: '1–3 Days Hire',
     dimensions: 'Commercial Event Spec',
     material: 'Commercial Heavy-Duty Specification',
     description: 'Commercial-grade party hire equipment maintained in pristine condition in our Brisbane warehouse.'
@@ -399,7 +400,9 @@ export default function AdminPanel({
   const [imageTabMode, setImageTabMode] = useState('upload'); // 'upload' | 'preset' | 'url'
   const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [imageMeta, setImageMeta] = useState({ fileName: '', fileSize: '', isCustomFile: false });
+  const [customImageUrlInput, setCustomImageUrlInput] = useState('');
   const fileInputRef = useRef(null);
+  const MAX_PRODUCT_IMAGES = 5;
 
   // Keyboard shortcut: Escape to close modals
   useEffect(() => {
@@ -574,30 +577,103 @@ export default function AdminPanel({
     setIsCreateBookingModalOpen(false);
   };
 
-  // Helper to process dropped or chosen product image file (auto-compressed for Convex Cloud)
-  const handleProcessImageFile = async (file) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      onToast?.('Please upload a valid image file (PNG, JPG, WEBP, SVG)', 'warning');
-      return;
-    }
-    if (file.size > 25 * 1024 * 1024) {
-      onToast?.('Image is too large. Please select an image under 25MB', 'warning');
+  // Helper to append image(s) to product gallery (max 5 images, keeps total payload safely under Convex 1MB limit)
+  const handleAddGalleryImages = (newUrls) => {
+    const urls = (Array.isArray(newUrls) ? newUrls : [newUrls]).filter(Boolean);
+    if (urls.length === 0) return;
+
+    setFormData(prev => {
+      const current = Array.isArray(prev.images) ? prev.images.filter(Boolean) : [];
+      const merged = [...current];
+      for (const u of urls) {
+        if (merged.length >= MAX_PRODUCT_IMAGES) break;
+        if (!merged.includes(u)) merged.push(u);
+      }
+      return {
+        ...prev,
+        images: merged,
+        image: merged[0] || prev.image
+      };
+    });
+  };
+
+  const handleRemoveGalleryImage = (idx) => {
+    setFormData(prev => {
+      const current = Array.isArray(prev.images) ? prev.images.filter(Boolean) : [];
+      const next = current.filter((_, i) => i !== idx);
+      return {
+        ...prev,
+        images: next,
+        image: next[0] || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp'
+      };
+    });
+  };
+
+  const handleSetCoverImage = (idx) => {
+    setFormData(prev => {
+      const current = Array.isArray(prev.images) ? [...prev.images] : [];
+      if (idx <= 0 || idx >= current.length) return prev;
+      const [chosen] = current.splice(idx, 1);
+      const next = [chosen, ...current];
+      return {
+        ...prev,
+        images: next,
+        image: next[0]
+      };
+    });
+  };
+
+  // Helper to process dropped or chosen product image file(s) (auto-compressed for Convex Cloud)
+  const handleProcessImageFiles = async (fileList) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
+    const currentCount = Array.isArray(formData.images) ? formData.images.length : 0;
+    const remainingSlots = MAX_PRODUCT_IMAGES - currentCount;
+    if (remainingSlots <= 0) {
+      onToast?.(`Maximum ${MAX_PRODUCT_IMAGES} images per product reached. Remove one to add another.`, 'warning');
       return;
     }
 
-    try {
-      const dataUrl = await compressImageToDataUrl(file, 1080);
-      setFormData(prev => ({ ...prev, image: dataUrl }));
-      const compressedKb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+    const toProcess = files.slice(0, remainingSlots);
+    const compressedUrls = [];
+
+    for (const file of toProcess) {
+      if (!file.type.startsWith('image/')) {
+        onToast?.(`Skipped "${file.name}" — please upload PNG, JPG, WEBP, or SVG`, 'warning');
+        continue;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        onToast?.(`Skipped "${file.name}" — must be under 25MB`, 'warning');
+        continue;
+      }
+      try {
+        // Compress tightly (max 880px) so up to 5 images easily stay under Convex's 1MB document limit
+        let dataUrl = await compressImageToDataUrl(file, 880);
+        if (dataUrl.length > 210000) {
+          dataUrl = await compressImageToDataUrl(file, 720);
+        }
+        compressedUrls.push(dataUrl);
+      } catch {
+        onToast?.(`Failed to process "${file.name}"`, 'error');
+      }
+    }
+
+    if (compressedUrls.length > 0) {
+      handleAddGalleryImages(compressedUrls);
+      const lastUrl = compressedUrls[compressedUrls.length - 1];
+      const compressedKb = Math.max(1, Math.round((lastUrl.length * 0.75) / 1024));
       setImageMeta({
-        fileName: file.name,
+        fileName: compressedUrls.length === 1 ? toProcess[0].name : `${compressedUrls.length} photos added`,
         fileSize: `${compressedKb} KB (Optimized)`,
         isCustomFile: true
       });
-      onToast?.(`Image "${file.name}" optimized & uploaded!`, 'success');
-    } catch {
-      onToast?.('Failed to process image file', 'error');
+      onToast?.(
+        compressedUrls.length === 1
+          ? `Photo "${toProcess[0].name}" optimized & added to gallery!`
+          : `${compressedUrls.length} photos optimized & added to gallery!`,
+        'success'
+      );
     }
   };
 
@@ -620,24 +696,26 @@ export default function AdminPanel({
     e.stopPropagation();
     setIsDraggingImage(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleProcessImageFile(e.dataTransfer.files[0]);
+      handleProcessImageFiles(e.dataTransfer.files);
     }
   };
 
   const handleSelectFileInput = (e) => {
     if (e.target.files && e.target.files.length > 0) {
-      handleProcessImageFile(e.target.files[0]);
+      handleProcessImageFiles(e.target.files);
     }
+    e.target.value = '';
   };
 
   const handleRemoveImage = () => {
     setFormData(prev => ({
       ...prev,
-      image: '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp'
+      image: '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp',
+      images: []
     }));
     setImageMeta({ fileName: '', fileSize: '', isCustomFile: false });
     if (fileInputRef.current) fileInputRef.current.value = '';
-    onToast?.('Equipment image reset to Brisbane warehouse default', 'info');
+    onToast?.('Equipment images cleared', 'info');
   };
 
   // Auto-generate industry-standard SKU
@@ -653,8 +731,10 @@ export default function AdminPanel({
     const randomSKU = `IPH-GZB-${Math.floor(100 + Math.random() * 900)}`;
     setFormData({
       ...initialFormState,
+      images: [],
       sku: randomSKU
     });
+    setCustomImageUrlInput('');
     setImageTabMode('upload');
     setImageMeta({ fileName: '', fileSize: '', isCustomFile: false });
     setIsCreateModalOpen(true);
@@ -662,6 +742,9 @@ export default function AdminPanel({
 
   // Open Edit Modal
   const handleOpenEdit = (prod) => {
+    const existingImages = Array.isArray(prod.images) && prod.images.length > 0
+      ? prod.images.filter(Boolean)
+      : (prod.image ? [prod.image] : []);
     setFormData({
       name: prod.name || '',
       category: prod.category || 'gazebo',
@@ -669,18 +752,20 @@ export default function AdminPanel({
       bondAUD: prod.bondAUD || 50,
       stock: prod.stock ?? 10,
       sku: prod.sku || `IPH-${prod.id}`,
-      image: prod.image || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp',
+      image: existingImages[0] || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp',
+      images: existingImages,
       badge: prod.badge || '',
-      hirePeriod: prod.hirePeriod || '24–72 Hours Flexible Weekend Hire',
+      hirePeriod: prod.hirePeriod || '1–3 Days Hire',
       dimensions: prod.dimensions || 'Commercial Event Spec',
       material: prod.material || 'Commercial Specification',
       description: prod.description || ''
     });
+    setCustomImageUrlInput('');
     const isDataUrl = prod.image?.startsWith('data:');
     setImageTabMode(isDataUrl ? 'upload' : prod.image?.startsWith('/assets') ? 'preset' : 'url');
     setImageMeta({
       fileName: isDataUrl ? 'Uploaded Product Photo' : prod.image?.split('/').pop() || 'Existing Image',
-      fileSize: isDataUrl ? 'Custom Image' : 'Standard WebP',
+      fileSize: `${existingImages.length} photo${existingImages.length === 1 ? '' : 's'}`,
       isCustomFile: Boolean(isDataUrl)
     });
     setEditingProduct(prod);
@@ -715,6 +800,9 @@ export default function AdminPanel({
 
     const catObj = activeCategories.find(c => c.id === formData.category) || activeCategories[0] || CATEGORIES[0];
     const price = Number(formData.priceAUD) || 50;
+    const finalImages = Array.isArray(formData.images) && formData.images.length > 0
+      ? formData.images.filter(Boolean).slice(0, MAX_PRODUCT_IMAGES)
+      : [formData.image || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp'];
 
     const newProduct = {
       id: `icon-${Date.now().toString().slice(-4)}`,
@@ -729,12 +817,13 @@ export default function AdminPanel({
       reviewsCount: 1,
       badge: formData.badge || 'New Arrival',
       badgeType: 'badge-gold',
-      image: formData.image || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp',
+      image: finalImages[0],
+      images: finalImages,
       description: formData.description || 'Commercial-grade party hire equipment maintained in pristine condition in our Brisbane warehouse.',
       origin: 'Icon Warehouse Hub · Murrumba Downs QLD',
       material: formData.material || 'Commercial Heavy-Duty Specification',
       dimensions: formData.dimensions || 'Commercial Event Spec',
-      hirePeriod: formData.hirePeriod || '24–72 Hours Flexible Weekend Hire',
+      hirePeriod: formData.hirePeriod || '1–3 Days Hire',
       bondAUD: Number(formData.bondAUD) || 50,
       stock: parseInt(formData.stock, 10) || 5,
       sku: formData.sku || `IPH-AU-${Math.floor(100 + Math.random() * 900)}`,
@@ -752,6 +841,9 @@ export default function AdminPanel({
 
     const catObj = activeCategories.find(c => c.id === formData.category) || activeCategories[0] || CATEGORIES[0];
     const price = Number(formData.priceAUD) || 50;
+    const finalImages = Array.isArray(formData.images) && formData.images.length > 0
+      ? formData.images.filter(Boolean).slice(0, MAX_PRODUCT_IMAGES)
+      : [formData.image || editingProduct.image || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp'];
 
     const updatedProduct = {
       ...editingProduct,
@@ -763,11 +855,12 @@ export default function AdminPanel({
       priceINR: Math.round(price / 0.0185),
       originalAUD: Math.round(price * 1.25),
       badge: formData.badge || editingProduct.badge || 'New Arrival',
-      image: formData.image || editingProduct.image || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp',
+      image: finalImages[0],
+      images: finalImages,
       description: formData.description || editingProduct.description || 'Commercial-grade party hire equipment maintained in pristine condition in our Brisbane warehouse.',
       material: formData.material || editingProduct.material || 'Commercial Heavy-Duty Specification',
       dimensions: formData.dimensions || editingProduct.dimensions || 'Commercial Event Spec',
-      hirePeriod: formData.hirePeriod || editingProduct.hirePeriod || '24–72 Hours Flexible Weekend Hire',
+      hirePeriod: formData.hirePeriod || editingProduct.hirePeriod || '1–3 Days Hire',
       bondAUD: Number(formData.bondAUD) || 50,
       stock: parseInt(formData.stock, 10) || 0,
       sku: formData.sku || editingProduct.sku
@@ -2478,14 +2571,16 @@ export default function AdminPanel({
                     </div>
                   </div>
 
-                  {/* Card 2: Image Studio with Native Drag-and-Drop */}
+                  {/* Card 2: Multi-Image Studio with Native Drag-and-Drop */}
                   <div className="admin-form-card">
                     <div className="admin-form-card-header">
                       <div className="admin-form-card-title-group">
                         <ImageIcon size={15} className="text-pink-600" />
-                        <span className="admin-form-card-title">Equipment Media & Photography</span>
+                        <span className="admin-form-card-title">
+                          Equipment Media &amp; Gallery ({(formData.images || []).length}/{MAX_PRODUCT_IMAGES})
+                        </span>
                       </div>
-                      <span className="admin-form-card-sub">Drag & drop photo or pick from warehouse stock</span>
+                      <span className="admin-form-card-sub">Upload up to {MAX_PRODUCT_IMAGES} photos per product</span>
                     </div>
 
                     {/* Image Mode Tabs */}
@@ -2496,7 +2591,7 @@ export default function AdminPanel({
                         onClick={() => setImageTabMode('upload')}
                       >
                         <UploadCloud size={13} />
-                        <span>Drag & Drop File</span>
+                        <span>Upload Photos</span>
                       </button>
                       <button
                         type="button"
@@ -2504,7 +2599,7 @@ export default function AdminPanel({
                         onClick={() => setImageTabMode('preset')}
                       >
                         <Sparkles size={13} />
-                        <span>Brisbane Stock Library ({EQUIPMENT_IMAGE_OPTIONS.length})</span>
+                        <span>Stock Library ({EQUIPMENT_IMAGE_OPTIONS.length})</span>
                       </button>
                       <button
                         type="button"
@@ -2512,20 +2607,21 @@ export default function AdminPanel({
                         onClick={() => setImageTabMode('url')}
                       >
                         <ExternalLink size={13} />
-                        <span>Image URL</span>
+                        <span>Add Image URL</span>
                       </button>
                     </div>
 
-                    {/* Hidden Native File Input */}
+                    {/* Hidden Native Multi-File Input */}
                     <input
                       ref={fileInputRef}
                       type="file"
+                      multiple
                       accept="image/png,image/jpeg,image/webp,image/svg+xml"
                       style={{ display: 'none' }}
                       onChange={handleSelectFileInput}
                     />
 
-                    {/* Tab 1: Drag & Drop Dropzone */}
+                    {/* Tab 1: Drag & Drop Multi-Photo Dropzone */}
                     {imageTabMode === 'upload' && (
                       <div>
                         <div
@@ -2539,92 +2635,43 @@ export default function AdminPanel({
                             <UploadCloud size={20} />
                           </div>
                           <div className="admin-dropzone-title">
-                            {isDraggingImage ? 'Drop image here now' : 'Drag & drop product photo here'}
+                            {isDraggingImage
+                              ? 'Drop photos here now'
+                              : `Drag & drop one or multiple photos (${(formData.images || []).length}/${MAX_PRODUCT_IMAGES})`}
                           </div>
                           <div className="admin-dropzone-desc">
-                            or <span className="highlight-browse">browse from your computer</span>
+                            or <span className="highlight-browse">browse from your device</span>
                           </div>
                           <div className="admin-dropzone-meta-chips">
-                            Supports high-res PNG, JPG, WEBP, SVG up to 10MB
+                            Select multiple PNG, JPG, WEBP photos · Auto-optimized for Convex Cloud
                           </div>
                         </div>
-
-                        {/* Uploaded File Meta Card */}
-                        {formData.image && (
-                          <div className="admin-uploaded-preview-card">
-                            <div className="admin-preview-thumb-stage">
-                              <img
-                                src={formData.image}
-                                alt="Current equipment preview"
-                                className="admin-preview-img"
-                                onError={(e) => {
-                                  e.currentTarget.src = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
-                                }}
-                              />
-                            </div>
-                            <div className="admin-preview-details">
-                              <div className="admin-preview-name-row">
-                                <span className="admin-preview-filename">
-                                  {imageMeta.fileName || 'Equipment Photo'}
-                                </span>
-                                {imageMeta.fileSize && (
-                                  <span className="admin-preview-filesize">{imageMeta.fileSize}</span>
-                                )}
-                              </div>
-                              <p className="admin-preview-sub">
-                                High-res image loaded. Ready for customer hire bookings across Brisbane.
-                              </p>
-                              <div className="admin-preview-actions">
-                                <button
-                                  type="button"
-                                  className="btn-admin-preview-action replace"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    fileInputRef.current?.click();
-                                  }}
-                                >
-                                  <UploadCloud size={12} />
-                                  <span>Replace Photo</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn-admin-preview-action remove"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleRemoveImage();
-                                  }}
-                                >
-                                  <Trash2 size={12} />
-                                  <span>Reset Default</span>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
                       </div>
                     )}
 
-                    {/* Tab 2: Brisbane Stock Preset Library */}
+                    {/* Tab 2: Brisbane Stock Preset Library (Click to add/remove from gallery) */}
                     {imageTabMode === 'preset' && (
                       <div>
                         <p className="preset-library-note">
-                          Select an official Icon Party Hire photo from our Brisbane warehouse collection:
+                          Click photos below to add them to this product's gallery (up to {MAX_PRODUCT_IMAGES}):
                         </p>
                         <div className="admin-preset-gallery-grid">
                           {EQUIPMENT_IMAGE_OPTIONS.map((img, i) => {
-                            const isSelected = formData.image === img.path;
+                            const selectedIdx = (formData.images || []).indexOf(img.path);
+                            const isSelected = selectedIdx !== -1;
                             return (
                               <button
                                 key={i}
                                 type="button"
                                 className={`preset-gallery-item ${isSelected ? 'selected' : ''}`}
                                 onClick={() => {
-                                  setFormData({ ...formData, image: img.path });
-                                  setImageMeta({
-                                    fileName: img.label,
-                                    fileSize: 'Icon Stock WebP',
-                                    isCustomFile: false
-                                  });
+                                  if (isSelected) {
+                                    handleRemoveGalleryImage(selectedIdx);
+                                  } else if ((formData.images || []).length >= MAX_PRODUCT_IMAGES) {
+                                    onToast?.(`Maximum ${MAX_PRODUCT_IMAGES} images per product reached`, 'warning');
+                                  } else {
+                                    handleAddGalleryImages(img.path);
+                                  }
                                 }}
                                 title={img.label}
                               >
@@ -2650,31 +2697,118 @@ export default function AdminPanel({
                       </div>
                     )}
 
-                    {/* Tab 3: Direct Image URL */}
+                    {/* Tab 3: Direct Image URL (Append multiple URLs) */}
                     {imageTabMode === 'url' && (
                       <div className="admin-form-group">
-                        <label className="admin-form-label">Public Image URL (HTTPS)</label>
-                        <div className="input-prefix-box">
-                          <span className="prefix-icon"><ExternalLink size={12} /></span>
-                          <input
-                            type="url"
-                            value={formData.image}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setFormData({ ...formData, image: val });
-                              setImageMeta({
-                                fileName: val.split('/').pop() || 'External URL',
-                                fileSize: 'Remote URL',
-                                isCustomFile: false
-                              });
+                        <label className="admin-form-label">Add Public Image URL (HTTPS)</label>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <div className="input-prefix-box" style={{ flex: 1 }}>
+                            <span className="prefix-icon"><ExternalLink size={12} /></span>
+                            <input
+                              type="url"
+                              value={customImageUrlInput}
+                              onChange={(e) => setCustomImageUrlInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  const clean = customImageUrlInput.trim();
+                                  if (clean) {
+                                    if ((formData.images || []).length >= MAX_PRODUCT_IMAGES) {
+                                      onToast?.(`Maximum ${MAX_PRODUCT_IMAGES} images per product reached`, 'warning');
+                                    } else {
+                                      handleAddGalleryImages(clean);
+                                      setCustomImageUrlInput('');
+                                      onToast?.('Image URL added to product gallery', 'success');
+                                    }
+                                  }
+                                }
+                              }}
+                              placeholder="https://images.unsplash.com/... or /assets/images/..."
+                              className="admin-form-input font-mono text-xs"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            className="admin-btn-primary"
+                            style={{ padding: '0 16px', flexShrink: 0 }}
+                            onClick={() => {
+                              const clean = customImageUrlInput.trim();
+                              if (!clean) return;
+                              if ((formData.images || []).length >= MAX_PRODUCT_IMAGES) {
+                                onToast?.(`Maximum ${MAX_PRODUCT_IMAGES} images per product reached`, 'warning');
+                                return;
+                              }
+                              handleAddGalleryImages(clean);
+                              setCustomImageUrlInput('');
+                              onToast?.('Image URL added to product gallery', 'success');
                             }}
-                            placeholder="https://images.unsplash.com/... or https://cdn..."
-                            className="admin-form-input font-mono text-xs"
-                          />
+                          >
+                            <Plus size={14} />
+                            <span>Add</span>
+                          </button>
                         </div>
                         <span className="form-hint-text">
-                          Use HTTPS URLs that allow direct image embedding.
+                          Paste an image URL and click Add to append up to {MAX_PRODUCT_IMAGES} photos.
                         </span>
+                      </div>
+                    )}
+
+                    {/* Active Product Gallery Strip (Reorder Cover & Delete Individual Photos) */}
+                    {Array.isArray(formData.images) && formData.images.length > 0 && (
+                      <div className="admin-multi-gallery-wrap">
+                        <div className="admin-multi-gallery-header">
+                          <span className="admin-multi-gallery-label">
+                            Product Gallery ({formData.images.length} / {MAX_PRODUCT_IMAGES}) · First image is the Cover
+                          </span>
+                          {formData.images.length < MAX_PRODUCT_IMAGES && (
+                            <button
+                              type="button"
+                              className="btn-admin-preview-action replace"
+                              onClick={() => fileInputRef.current?.click()}
+                            >
+                              <Plus size={12} />
+                              <span>Add More Photos</span>
+                            </button>
+                          )}
+                        </div>
+                        <div className="admin-multi-gallery-grid">
+                          {formData.images.map((imgSrc, idx) => (
+                            <div
+                              key={`${idx}-${imgSrc.slice(0, 32)}`}
+                              className={`admin-multi-gallery-item ${idx === 0 ? 'is-cover' : ''}`}
+                            >
+                              <img
+                                src={imgSrc}
+                                alt={`Product photo ${idx + 1}`}
+                                className="admin-multi-gallery-img"
+                                onError={(e) => {
+                                  e.currentTarget.src = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
+                                }}
+                              />
+                              {idx === 0 ? (
+                                <span className="admin-gallery-cover-badge">Cover</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="admin-gallery-set-cover-btn"
+                                  onClick={() => handleSetCoverImage(idx)}
+                                  title="Make this the main cover image"
+                                >
+                                  Set Cover
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="admin-gallery-del-btn"
+                                onClick={() => handleRemoveGalleryImage(idx)}
+                                title="Remove photo"
+                                aria-label={`Remove photo ${idx + 1}`}
+                              >
+                                <X size={12} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
 

@@ -9,6 +9,8 @@ import {
   Eye,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   RotateCcw,
   Sparkles,
   ShieldCheck,
@@ -38,6 +40,7 @@ export default function ShopPage({
   const [instantOnly, setInstantOnly] = useState(false);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [addedId, setAddedId] = useState(null);
+  const [cardImgIndices, setCardImgIndices] = useState({});
 
   // Sync internal category selection with parent activeCategory prop
   useEffect(() => {
@@ -611,6 +614,19 @@ export default function ShopPage({
                     const isWish = wishlist.includes(prodId);
                     const isJustAdded = addedId === prodId;
                     const pills = getProductPills(product);
+                    const gallery = Array.isArray(product.images) && product.images.length > 0
+                      ? product.images.filter(Boolean)
+                      : [product.image || '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp'];
+                    const activeImgIdx = (cardImgIndices[prodId] || 0) % gallery.length;
+                    const displayImg = gallery[activeImgIdx] || product.image;
+
+                    const stepCardImage = (delta, e) => {
+                      e.stopPropagation();
+                      setCardImgIndices(prev => ({
+                        ...prev,
+                        [prodId]: ((prev[prodId] || 0) + delta + gallery.length) % gallery.length
+                      }));
+                    };
 
                     return (
                       <article key={prodId} className="shop-product-card">
@@ -624,11 +640,50 @@ export default function ShopPage({
                           aria-label={`Quick view ${product.name}`}
                         >
                           <img
-                            src={product.image}
+                            src={displayImg}
                             alt={product.name}
                             loading="lazy"
                             className="shop-card-img"
                           />
+
+                          {/* Multi-image switcher controls on card */}
+                          {gallery.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                className="shop-card-gallery-nav prev"
+                                onClick={(e) => stepCardImage(-1, e)}
+                                aria-label={`Previous photo of ${product.name}`}
+                              >
+                                <ChevronLeft size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="shop-card-gallery-nav next"
+                                onClick={(e) => stepCardImage(1, e)}
+                                aria-label={`Next photo of ${product.name}`}
+                              >
+                                <ChevronRight size={14} />
+                              </button>
+                              <div
+                                className="shop-card-gallery-dots"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {gallery.map((_, dotIdx) => (
+                                  <button
+                                    key={dotIdx}
+                                    type="button"
+                                    className={`shop-card-gallery-dot ${dotIdx === activeImgIdx ? 'is-active' : ''}`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setCardImgIndices(prev => ({ ...prev, [prodId]: dotIdx }));
+                                    }}
+                                    aria-label={`View photo ${dotIdx + 1}`}
+                                  />
+                                ))}
+                              </div>
+                            </>
+                          )}
 
                           {/* Badge Tag */}
                           {product.badge && (

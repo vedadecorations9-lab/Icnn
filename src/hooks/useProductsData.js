@@ -7,6 +7,13 @@ const DEFAULT_FALLBACK_IMAGE = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-10
 
 function sanitizeProductForConvex(prod) {
   const price = Number(prod.priceAUD) || 50;
+  const rawImages = Array.isArray(prod.images)
+    ? prod.images.map(s => String(s || '').trim()).filter(Boolean)
+    : [];
+  const primaryImage = String(prod.image || rawImages[0] || DEFAULT_FALLBACK_IMAGE);
+  const cleanImages = rawImages.length > 0
+    ? Array.from(new Set(rawImages)).slice(0, 5)
+    : [primaryImage];
   return {
     id: String(prod.id || `icon-${Date.now().toString().slice(-4)}`),
     name: String(prod.name || 'Event Equipment').trim(),
@@ -20,7 +27,8 @@ function sanitizeProductForConvex(prod) {
     reviewsCount: Number(prod.reviewsCount) || 1,
     badge: String(prod.badge || 'Popular Hire'),
     badgeType: String(prod.badgeType || 'badge-gold'),
-    image: String(prod.image || DEFAULT_FALLBACK_IMAGE),
+    image: cleanImages[0],
+    images: cleanImages,
     description: String(prod.description || 'Commercial-grade party hire equipment maintained in pristine condition in our Brisbane warehouse.'),
     origin: String(prod.origin || 'Icon Warehouse Hub · Murrumba Downs QLD'),
     material: String(prod.material || 'Commercial Heavy-Duty Specification'),
@@ -120,6 +128,7 @@ export function useConvexStore(initialProducts = PRODUCTS, onToast) {
         sku: cleanProd.sku,
         badge: cleanProd.badge,
         image: cleanProd.image,
+        images: cleanProd.images,
         description: cleanProd.description,
         material: cleanProd.material,
         dimensions: cleanProd.dimensions,

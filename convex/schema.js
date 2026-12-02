@@ -16,6 +16,7 @@ export default defineSchema({
     badge: v.optional(v.string()),
     badgeType: v.optional(v.string()),
     image: v.string(),
+    images: v.optional(v.array(v.string())),
     description: v.string(),
     origin: v.optional(v.string()),
     material: v.optional(v.string()),

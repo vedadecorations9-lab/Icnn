@@ -12188,3 +12188,272 @@ html.lenis, html.lenis body {
     scroll-snap-align: center !important;
   }
 }
+
+
+/* ==========================================================================
+   MULTI-IMAGE PRODUCT GALLERY (ADMIN STUDIO, SHOP CARDS & QUICK VIEW)
+   ========================================================================== */
+.admin-multi-gallery-wrap {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(27, 6, 26, 0.08);
+}
+
+.admin-multi-gallery-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-multi-gallery-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.admin-multi-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .admin-multi-gallery-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.admin-multi-gallery-item {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #E2E8F0;
+  background: #F8FAFC;
+}
+
+.admin-multi-gallery-item.is-cover {
+  border-color: #D81B60;
+  box-shadow: 0 4px 12px rgba(216, 27, 96, 0.18);
+}
+
+.admin-multi-gallery-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.admin-gallery-cover-badge {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: #D81B60;
+  color: #FFFFFF;
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.admin-gallery-set-cover-btn {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(27, 6, 26, 0.82);
+  color: #FFFFFF;
+  border: none;
+  font-size: 0.625rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-gallery-set-cover-btn:hover {
+  background: #D81B60;
+}
+
+.admin-gallery-del-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.78);
+  color: #FFFFFF;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.admin-gallery-del-btn:hover {
+  background: #DC2626;
+}
+
+/* Quick View Modal Multi-Image Navigation & Thumbnails */
+.qv-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(27, 6, 26, 0.12);
+  color: #1B061A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+  box-shadow: 0 4px 12px rgba(27, 6, 26, 0.16);
+  transition: all 0.18s ease;
+}
+
+.qv-nav-arrow:hover {
+  background: #1B061A;
+  color: #FFFFFF;
+}
+
+.qv-nav-arrow.prev {
+  left: 10px;
+}
+
+.qv-nav-arrow.next {
+  right: 10px;
+}
+
+.qv-photo-counter {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: rgba(27, 6, 26, 0.8);
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 700;
+  z-index: 4;
+}
+
+.qv-thumb-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+
+.qv-thumb-btn {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  padding: 0;
+  background: #FAF7F9;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: all 0.18s ease;
+}
+
+.qv-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.qv-thumb-btn:hover {
+  opacity: 1;
+}
+
+.qv-thumb-btn.is-active {
+  border-color: #D81B60;
+  opacity: 1;
+}
+
+/* Shop Page Product Card Multi-Image Controls */
+.shop-card-gallery-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(27, 6, 26, 0.12);
+  color: #1B061A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.2s ease, background 0.15s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.shop-product-card:hover .shop-card-gallery-nav {
+  opacity: 1;
+}
+
+@media (max-width: 768px) {
+  .shop-card-gallery-nav {
+    opacity: 0.9;
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.shop-card-gallery-nav:hover {
+  background: #1B061A;
+  color: #FFFFFF;
+}
+
+.shop-card-gallery-nav.prev {
+  left: 8px;
+}
+
+.shop-card-gallery-nav.next {
+  right: 8px;
+}
+
+.shop-card-gallery-dots {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 9999px;
+  background: rgba(27, 6, 26, 0.55);
+  z-index: 4;
+}
+
+.shop-card-gallery-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.shop-card-gallery-dot.is-active {
+  background: #FFFFFF;
+  width: 14px;
+  border-radius: 9999px;
+}

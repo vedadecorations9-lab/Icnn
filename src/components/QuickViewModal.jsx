@@ -9,8 +9,12 @@ import {
   CheckCircle2,
   Plus,
   Minus,
-  MapPin
+  MapPin,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+
+const FALLBACK_IMG = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
 
 export default function QuickViewModal({
   product,
@@ -21,15 +25,32 @@ export default function QuickViewModal({
   formatPrice = (v) => `$${v}`
 }) {
   const [qty, setQty] = useState(1);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
 
   useEffect(() => {
     setQty(1);
-  }, [product?.id]);
+    setActiveImgIdx(0);
+  }, [product?.id, product?._id]);
 
   if (!product) return null;
 
   const priceVal = Number(product.priceAUD || product.priceINR || 0);
   const maxStock = typeof product.stock === 'number' ? Math.max(0, product.stock) : 99;
+  const gallery = Array.isArray(product.images) && product.images.length > 0
+    ? product.images.filter(Boolean)
+    : [product.image || FALLBACK_IMG];
+  const safeIdx = activeImgIdx < gallery.length ? activeImgIdx : 0;
+  const activeImage = gallery[safeIdx] || FALLBACK_IMG;
+
+  const handlePrevImg = (e) => {
+    e.stopPropagation();
+    setActiveImgIdx((prev) => (prev - 1 + gallery.length) % gallery.length);
+  };
+
+  const handleNextImg = (e) => {
+    e.stopPropagation();
+    setActiveImgIdx((prev) => (prev + 1) % gallery.length);
+  };
 
   return (
     <>
@@ -50,23 +71,71 @@ export default function QuickViewModal({
         </button>
 
         <div className="qv-grid">
-          {/* LEFT COLUMN: Double-Bezel Product Showcase & Trust Strip */}
+          {/* LEFT COLUMN: Double-Bezel Product Showcase, Thumbnails & Trust Strip */}
           <div className="qv-media-col">
             <div className="qv-image-bezel">
               <div className="qv-image-frame">
                 <img
-                  src={product.image}
-                  alt={product.name}
+                  src={activeImage}
+                  alt={`${product.name} photo ${safeIdx + 1}`}
                   className="qv-main-img"
                   onError={(e) => {
-                    e.currentTarget.src = '/assets/images/items/Icon 6x3 m Gazebo Hire-2-1024x1024.webp';
+                    e.currentTarget.src = FALLBACK_IMG;
                   }}
                 />
                 {product.badge && (
                   <span className="qv-floating-badge">{product.badge}</span>
                 )}
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className="qv-nav-arrow prev"
+                      onClick={handlePrevImg}
+                      aria-label="Previous photo"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="qv-nav-arrow next"
+                      onClick={handleNextImg}
+                      aria-label="Next photo"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                    <span className="qv-photo-counter">
+                      {safeIdx + 1} / {gallery.length}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
+
+            {/* Multi-Image Thumbnail Switcher */}
+            {gallery.length > 1 && (
+              <div className="qv-thumb-strip" role="tablist" aria-label="Product gallery">
+                {gallery.map((imgUrl, idx) => (
+                  <button
+                    key={`${idx}-${imgUrl.slice(0, 24)}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={safeIdx === idx}
+                    className={`qv-thumb-btn ${safeIdx === idx ? 'is-active' : ''}`}
+                    onClick={() => setActiveImgIdx(idx)}
+                    aria-label={`View photo ${idx + 1}`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`${product.name} thumbnail ${idx + 1}`}
+                      onError={(e) => {
+                        e.currentTarget.src = FALLBACK_IMG;
+                      }}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Compact Dispatch & Quality Bar below image */}
             <div className="qv-trust-bar">
