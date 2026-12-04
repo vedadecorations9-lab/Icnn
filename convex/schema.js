@@ -52,6 +52,7 @@ export default defineSchema({
     eventType: v.string(),
     items: v.array(v.string()),
     totalAUD: v.number(),
+    deliveryFeeAUD: v.optional(v.number()),
     status: v.string(), // 'Confirmed' | 'Dispatched' | 'Delivered' | 'Returned'
     carrier: v.optional(v.string()),
     tracking: v.optional(v.string()),

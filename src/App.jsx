@@ -70,7 +70,8 @@ function AppContent({
     bookings,
     handleUpdateBookingStatus,
     handleAddBooking,
-    handleDeleteBooking
+    handleDeleteBooking,
+    handleUpdateDeliveryFee
   } = bookingsStore;
 
   const [rejectedOrderAlert, setRejectedOrderAlert] = useState(null);
@@ -513,6 +514,7 @@ function AppContent({
             onUpdateBookingStatus={handleUpdateBookingStatus}
             onAddBooking={handleAddBooking}
             onDeleteBooking={handleDeleteBooking}
+            onUpdateBookingDeliveryFee={handleUpdateDeliveryFee}
             isRealtime={isRealtime}
             onAddProduct={handleAdd}
             onUpdateProduct={handleUpdate}

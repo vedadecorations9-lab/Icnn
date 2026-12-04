@@ -21,6 +21,7 @@ export const add = mutation({
     eventType: v.string(),
     items: v.array(v.string()),
     totalAUD: v.number(),
+    deliveryFeeAUD: v.optional(v.number()),
     status: v.string(),
     carrier: v.optional(v.string()),
     tracking: v.optional(v.string()),
@@ -51,6 +52,30 @@ export const updateStatus = mutation({
     if (existing) {
       await ctx.db.patch(existing._id, { status: args.status });
     }
+  }
+});
+
+// 3b. Update manual delivery charge (stored separately from equipment totalAUD to prevent double-adding)
+export const updateDeliveryFee = mutation({
+  args: { id: v.string(), deliveryFeeAUD: v.number() },
+  handler: async (ctx, args) => {
+    let existing = await ctx.db
+      .query('bookings')
+      .filter((q) => q.eq(q.field('id'), args.id))
+      .first();
+
+    if (!existing) {
+      try {
+        existing = await ctx.db.get(args.id);
+      } catch {}
+    }
+
+    if (existing) {
+      const safeFee = Math.max(0, Math.round(Number(args.deliveryFeeAUD) * 100) / 100 || 0);
+      await ctx.db.patch(existing._id, { deliveryFeeAUD: safeFee });
+      return { success: true, deliveryFeeAUD: safeFee };
+    }
+    return { success: false };
   }
 });
 

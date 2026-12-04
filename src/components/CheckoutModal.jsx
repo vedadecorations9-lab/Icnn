@@ -447,6 +447,12 @@ export default function CheckoutModal({
                   <span>Equipment Hire Subtotal</span>
                   <strong style={{ color: '#1B061A' }}>{formatPrice(subtotalAUD)}</strong>
                 </div>
+                {fulfillmentType === 'delivery' && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#59505B' }}>
+                    <span>Delivery Charge</span>
+                    <strong style={{ color: '#59505B', fontWeight: 600 }}>Quoted on confirmation</strong>
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', color: '#59505B' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                     <ShieldCheck size={14} style={{ color: '#D81B60' }} />

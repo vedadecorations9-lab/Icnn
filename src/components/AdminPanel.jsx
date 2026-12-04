@@ -81,6 +81,7 @@ export default function AdminPanel({
   onUpdateBookingStatus: propUpdateBookingStatus,
   onAddBooking: propAddBooking,
   onDeleteBooking: propDeleteBooking,
+  onUpdateBookingDeliveryFee: propUpdateBookingDeliveryFee,
   isRealtime = false,
   onAddProduct,
   onUpdateProduct,
@@ -456,6 +457,38 @@ export default function AdminPanel({
   const [bookingFilter, setBookingFilter] = useState('all');
   const [isCreateBookingModalOpen, setIsCreateBookingModalOpen] = useState(false);
   const [deletingBookingId, setDeletingBookingId] = useState(null);
+  const [deliveryFeeDrafts, setDeliveryFeeDrafts] = useState({});
+
+  const handleApplyDeliveryFee = (bookingId, fallbackCurrentFee = 0) => {
+    const rawVal = deliveryFeeDrafts[bookingId] !== undefined ? deliveryFeeDrafts[bookingId] : fallbackCurrentFee;
+    const numericFee = Math.max(0, Math.round(Number(rawVal) * 100) / 100 || 0);
+    if (propUpdateBookingDeliveryFee) {
+      propUpdateBookingDeliveryFee(bookingId, numericFee);
+    } else {
+      setLocalBookings(prev => {
+        const updated = prev.map(b =>
+          b.id === bookingId || b._id === bookingId ? { ...b, deliveryFeeAUD: numericFee } : b
+        );
+        try {
+          localStorage.setItem('icon_event_bookings', JSON.stringify(updated));
+        } catch (e) {
+          console.error(e);
+        }
+        return updated;
+      });
+      onToast?.(
+        numericFee > 0
+          ? `Delivery charge of $${numericFee} AUD applied to Order #${bookingId}`
+          : `Delivery charge cleared for Order #${bookingId}`,
+        'gold'
+      );
+    }
+    setDeliveryFeeDrafts(prev => {
+      const next = { ...prev };
+      delete next[bookingId];
+      return next;
+    });
+  };
 
   const handleConfirmDeleteBooking = () => {
     if (!deletingBookingId) return;
@@ -935,8 +968,11 @@ export default function AdminPanel({
     const deliveredBookings = bookings.filter(b => (b.status || '').toLowerCase() === 'delivered');
     const returnedBookings = bookings.filter(b => (b.status || '').toLowerCase() === 'returned');
 
-    // Real Gross Hire Income (Sum of actual bookings in system)
-    const totalIncomeAUD = bookings.reduce((sum, b) => sum + (Number(b.totalAUD) || 0), 0);
+    // Real Gross Hire Income (Equipment Subtotal + Applied Delivery Charges)
+    const totalIncomeAUD = bookings.reduce(
+      (sum, b) => sum + (Number(b.totalAUD) || 0) + (Number(b.deliveryFeeAUD) || 0),
+      0
+    );
 
     // Real Security Bonds Held (Sum of security bonds from active, non-returned bookings)
     const totalBondsAUD = bookings
@@ -2292,8 +2328,69 @@ export default function AdminPanel({
                               <div className="text-subtle-xs font-mono">{booking.tracking}</div>
                             </td>
                             <td>
-                              <strong>${booking.totalAUD} AUD</strong>
-                              <div className="text-subtle-xs">{booking.paymentStatus}</div>
+                              {(() => {
+                                const bId = booking.id || booking._id;
+                                const equipTotal = Number(booking.totalAUD) || 0;
+                                const appliedFee = Number(booking.deliveryFeeAUD) || 0;
+                                const finalTotal = equipTotal + appliedFee;
+                                const isPickupOrder = /pickup/i.test(`${booking.eventType || ''} ${booking.carrier || ''}`);
+                                const draftVal = deliveryFeeDrafts[bId] !== undefined ? deliveryFeeDrafts[bId] : (appliedFee > 0 ? String(appliedFee) : '');
+
+                                return (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                    <strong>${finalTotal} AUD</strong>
+                                    <div className="text-subtle-xs">
+                                      {appliedFee > 0
+                                        ? `Equip $${equipTotal} + Delivery $${appliedFee}`
+                                        : (isPickupOrder ? 'Pickup (Free)' : `Equip $${equipTotal} · Delivery $0`)}
+                                    </div>
+                                    <div className="text-subtle-xs">{booking.paymentStatus}</div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B' }}>$</span>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        placeholder="Delivery"
+                                        value={draftVal}
+                                        onChange={(e) => setDeliveryFeeDrafts(prev => ({ ...prev, [bId]: e.target.value }))}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleApplyDeliveryFee(bId, appliedFee);
+                                          }
+                                        }}
+                                        aria-label={`Delivery charge for ${bId}`}
+                                        style={{
+                                          width: '68px',
+                                          padding: '3px 6px',
+                                          fontSize: '0.75rem',
+                                          borderRadius: '7px',
+                                          border: '1px solid #CBD5E1',
+                                          background: '#FFFFFF',
+                                          color: '#0F172A'
+                                        }}
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => handleApplyDeliveryFee(bId, appliedFee)}
+                                        style={{
+                                          padding: '3px 8px',
+                                          fontSize: '0.72rem',
+                                          fontWeight: 700,
+                                          borderRadius: '7px',
+                                          background: '#1B061A',
+                                          color: '#FFFFFF',
+                                          border: 'none',
+                                          cursor: 'pointer'
+                                        }}
+                                      >
+                                        Apply
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2379,10 +2476,64 @@ export default function AdminPanel({
                           <span className="text-subtle-xs font-mono">{booking.tracking}</span>
                         </div>
                         <div className="booking-total-box">
-                          <span className="booking-amount">${booking.totalAUD} AUD</span>
+                          <span className="booking-amount">
+                            ${(Number(booking.totalAUD) || 0) + (Number(booking.deliveryFeeAUD) || 0)} AUD
+                          </span>
+                          {Number(booking.deliveryFeeAUD) > 0 && (
+                            <span className="text-subtle-xs">
+                              Incl. ${booking.deliveryFeeAUD} Delivery
+                            </span>
+                          )}
                           <span className="booking-pay-status">{booking.paymentStatus}</span>
                         </div>
                       </div>
+
+                      {(() => {
+                        const bId = booking.id || booking._id;
+                        const appliedFee = Number(booking.deliveryFeeAUD) || 0;
+                        const draftVal = deliveryFeeDrafts[bId] !== undefined ? deliveryFeeDrafts[bId] : (appliedFee > 0 ? String(appliedFee) : '');
+                        return (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '10px', paddingTop: '10px', borderTop: '1px solid rgba(27,6,26,0.08)' }}>
+                            <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#475569' }}>Delivery Charge ($ AUD)</span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                placeholder="0"
+                                value={draftVal}
+                                onChange={(e) => setDeliveryFeeDrafts(prev => ({ ...prev, [bId]: e.target.value }))}
+                                aria-label={`Delivery charge for ${bId}`}
+                                style={{
+                                  width: '74px',
+                                  padding: '5px 8px',
+                                  fontSize: '0.8rem',
+                                  borderRadius: '8px',
+                                  border: '1px solid #CBD5E1',
+                                  background: '#FFFFFF',
+                                  color: '#0F172A'
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleApplyDeliveryFee(bId, appliedFee)}
+                                style={{
+                                  padding: '5px 12px',
+                                  fontSize: '0.76rem',
+                                  fontWeight: 700,
+                                  borderRadius: '8px',
+                                  background: '#1B061A',
+                                  color: '#FFFFFF',
+                                  border: 'none',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Apply
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   ))}
               </div>

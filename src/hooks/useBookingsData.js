@@ -31,8 +31,10 @@ export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast
   const convexItems = useQuery(api.bookings?.list || 'bookings:list');
   const addMutation = useMutation(api.bookings?.add || 'bookings:add');
   const updateStatusMutation = useMutation(api.bookings?.updateStatus || 'bookings:updateStatus');
+  const updateDeliveryFeeMutation = useMutation(api.bookings?.updateDeliveryFee || 'bookings:updateDeliveryFee');
 
   const [optimisticRejectedIds, setOptimisticRejectedIds] = useState(() => new Set());
+  const [optimisticDeliveryFees, setOptimisticDeliveryFees] = useState({});
 
   const bookings = useMemo(() => {
     const source = Array.isArray(convexItems) ? convexItems : initialBookings;
@@ -49,14 +51,20 @@ export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast
         if ((nextStatus || '').toLowerCase() !== 'pending approval' && payStatus.toLowerCase().startsWith('payment pending')) {
           payStatus = payStatus.replace(/payment pending/i, 'Confirmed');
         }
+        const feeKey = b.id || b._id;
+        const deliveryFeeAUD =
+          feeKey in optimisticDeliveryFees
+            ? optimisticDeliveryFees[feeKey]
+            : (typeof b.deliveryFeeAUD === 'number' ? b.deliveryFeeAUD : 0);
         return {
           ...b,
           status: nextStatus,
           items: cleanItems.length > 0 ? cleanItems : rawItems,
-          paymentStatus: payStatus
+          paymentStatus: payStatus,
+          deliveryFeeAUD
         };
       });
-  }, [convexItems, initialBookings, optimisticRejectedIds]);
+  }, [convexItems, initialBookings, optimisticRejectedIds, optimisticDeliveryFees]);
 
   const handleUpdateBookingStatus = async (bookingId, newStatus) => {
     try {
@@ -102,12 +110,35 @@ export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast
     }
   };
 
+  const handleUpdateDeliveryFee = async (bookingId, feeAUD) => {
+    const safeFee = Math.max(0, Math.round(Number(feeAUD) * 100) / 100 || 0);
+    setOptimisticDeliveryFees((prev) => ({ ...prev, [bookingId]: safeFee }));
+    try {
+      await updateDeliveryFeeMutation({ id: String(bookingId), deliveryFeeAUD: safeFee });
+      onToast?.(
+        safeFee > 0
+          ? `Delivery charge of $${safeFee} AUD applied to Order #${bookingId}`
+          : `Delivery charge cleared for Order #${bookingId}`,
+        'gold'
+      );
+    } catch (e) {
+      console.error('Convex bookings:updateDeliveryFee error:', e);
+      setOptimisticDeliveryFees((prev) => {
+        const next = { ...prev };
+        delete next[bookingId];
+        return next;
+      });
+      onToast?.('Failed to save delivery charge in cloud', 'warning');
+    }
+  };
+
   return {
     bookings,
     isRealtime: true,
     handleUpdateBookingStatus,
     handleAddBooking,
-    handleDeleteBooking
+    handleDeleteBooking,
+    handleUpdateDeliveryFee
   };
 }
 
@@ -166,12 +197,28 @@ export function useLocalBookingsStore(initialBookings = INITIAL_ORDERS, onToast)
     onToast?.(`Order #${bookingId} deleted & customer notified of rejection by Owner`, 'gold');
   };
 
+  const handleUpdateDeliveryFee = (bookingId, feeAUD) => {
+    const safeFee = Math.max(0, Math.round(Number(feeAUD) * 100) / 100 || 0);
+    setBookings((prev) =>
+      prev.map((b) =>
+        b.id === bookingId || b._id === bookingId ? { ...b, deliveryFeeAUD: safeFee } : b
+      )
+    );
+    onToast?.(
+      safeFee > 0
+        ? `Delivery charge of $${safeFee} AUD applied to Order #${bookingId}`
+        : `Delivery charge cleared for Order #${bookingId}`,
+      'gold'
+    );
+  };
+
   return {
     bookings,
     isRealtime: false,
     handleUpdateBookingStatus,
     handleAddBooking,
-    handleDeleteBooking
+    handleDeleteBooking,
+    handleUpdateDeliveryFee
   };
 }
 

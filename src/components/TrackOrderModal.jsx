@@ -147,7 +147,13 @@ export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [
                 <div><strong>Booking #{matchedBooking.id}</strong> · <span style={{ color: '#D81B60', fontWeight: 700 }}>{matchedBooking.status}</span></div>
                 <div><strong>Items:</strong> {Array.isArray(matchedBooking.items) ? matchedBooking.items.filter(it => !/^Equipment \(x\d+\)$/i.test(String(it).trim())).join(', ') : matchedBooking.items}</div>
                 <div><strong>Schedule:</strong> {matchedBooking.eventDate}</div>
-                <div><strong>Location / Mode:</strong> {matchedBooking.city} · <strong>Total:</strong> ${matchedBooking.totalAUD} AUD ({matchedBooking.paymentStatus})</div>
+                <div><strong>Location / Mode:</strong> {matchedBooking.city}</div>
+                <div>
+                  <strong>Total:</strong> ${(Number(matchedBooking.totalAUD) || 0) + (Number(matchedBooking.deliveryFeeAUD) || 0)} AUD
+                  {Number(matchedBooking.deliveryFeeAUD) > 0 && (
+                    <span> (Equipment ${matchedBooking.totalAUD} + Delivery ${matchedBooking.deliveryFeeAUD})</span>
+                  )} · ({matchedBooking.paymentStatus})
+                </div>
               </div>
 
               <div className="tracking-timeline">
