@@ -26,9 +26,34 @@ function saveRejectedOrderNotice(booking) {
   } catch {}
 }
 
+function readMyOrderIds() {
+  try {
+    const ids = JSON.parse(localStorage.getItem('icon_my_order_ids') || '[]');
+    return Array.isArray(ids) ? ids.map(String).slice(-20) : [];
+  } catch {
+    return [];
+  }
+}
+
 // 1. Hook for Convex Cloud Bookings Synchronization
 export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast) {
-  const convexItems = useQuery(api.bookings?.list || 'bookings:list');
+  const [myOrderIds, setMyOrderIds] = useState(readMyOrderIds);
+  const [lookupRef, setLookupRef] = useState('');
+
+  // The full list is only returned to administrators. Customers get their own bookings,
+  // the orders placed on this device, and whichever reference they type into Track Order.
+  const adminItems = useQuery(api.bookings.list);
+  const ownItems = useQuery(api.bookings.mine);
+  const deviceItems = useQuery(api.bookings.byRefs, myOrderIds.length ? { refs: myOrderIds } : 'skip');
+  const lookupItems = useQuery(api.bookings.byRefs, lookupRef ? { refs: [lookupRef] } : 'skip');
+
+  const convexItems = useMemo(() => {
+    if (Array.isArray(adminItems)) return adminItems;
+    const byId = new Map();
+    for (const b of [...(lookupItems || []), ...(deviceItems || []), ...(ownItems || [])]) byId.set(b.id, b);
+    return [...byId.values()];
+  }, [adminItems, ownItems, deviceItems, lookupItems]);
+
   const addMutation = useMutation(api.bookings?.add || 'bookings:add');
   const updateStatusMutation = useMutation(api.bookings?.updateStatus || 'bookings:updateStatus');
   const updateDeliveryFeeMutation = useMutation(api.bookings?.updateDeliveryFee || 'bookings:updateDeliveryFee');
@@ -37,8 +62,7 @@ export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast
   const [optimisticDeliveryFees, setOptimisticDeliveryFees] = useState({});
 
   const bookings = useMemo(() => {
-    const source = Array.isArray(convexItems) ? convexItems : initialBookings;
-    return source
+    return convexItems
       .filter((b) => !LEGACY_DEMO_ORDER_IDS.has(b.id))
       .map((b) => {
         const rawItems = Array.isArray(b.items) ? b.items : [];
@@ -64,7 +88,7 @@ export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast
           deliveryFeeAUD
         };
       });
-  }, [convexItems, initialBookings, optimisticRejectedIds, optimisticDeliveryFees]);
+  }, [convexItems, optimisticRejectedIds, optimisticDeliveryFees]);
 
   const handleUpdateBookingStatus = async (bookingId, newStatus) => {
     try {
@@ -88,6 +112,7 @@ export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast
     try {
       const { _id, _creationTime, ...cleanBooking } = newBooking;
       await addMutation(cleanBooking);
+      setMyOrderIds(readMyOrderIds());
       onToast?.(`Booking request #${newBooking.id} submitted!`, 'success');
     } catch (e) {
       console.error(e);
@@ -135,6 +160,9 @@ export function useConvexBookingsStore(initialBookings = INITIAL_ORDERS, onToast
   return {
     bookings,
     isRealtime: true,
+    isAdminDataDenied: adminItems === null,
+    isLookingUp: Boolean(lookupRef) && lookupItems === undefined,
+    handleLookupBooking: setLookupRef,
     handleUpdateBookingStatus,
     handleAddBooking,
     handleDeleteBooking,
