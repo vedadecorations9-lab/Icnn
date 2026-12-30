@@ -200,7 +200,7 @@ function PasswordGate({ children, onClose }) {
     }
   }
 
-  if (unlocked) {
+    if (unlocked) {
     return (
       <>
         <button
