@@ -275,4 +275,15 @@ function PasswordGate({ children, onClose }) {
 
             <button
               type="button"
-              c
+              className="admin-gate-secondary-btn"
+              onClick={onClose}
+            >
+              <ArrowLeft size={16} />
+              Return to Storefront
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
