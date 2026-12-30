@@ -1,5 +1,6 @@
 {  "redirects": [
-    { "source": "/admin", "destination": "/#admin", "permanent": false }
+    { "source": "/admin", "destination": "/#admin", "permanent": false },
+    { "source": "/admin/", "destination": "/#admin", "permanent": false }
   ],
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
