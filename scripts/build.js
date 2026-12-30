@@ -13,7 +13,10 @@ if (deployKey) {
     console.log('✅ [Convex] Successfully deployed backend and built frontend bundle!');
     process.exit(0);
   } catch (err) {
-    console.warn('⚠️ [Convex] Deployment with --cmd encountered an issue, falling back to direct build:', err.message);
+    // Stop here so Vercel keeps the previous working version. Publishing a frontend that does not
+    // match the database functions would drop visitors into local-only mode and lose their bookings.
+    console.error('❌ [Convex] Deployment failed. Keeping the current live version:', err.message);
+    process.exit(1);
   }
 } else {
   console.log('ℹ️ [Convex] No CONVEX_DEPLOY_KEY set in environment, building frontend directly.');
