@@ -200,21 +200,8 @@ function PasswordGate({ children, onClose }) {
     }
   }
 
-    if (unlocked) {
-    return (
-      <>
-        <button
-          type="button"
-          className="admin-gate-secondary-btn"
-          onClick={() => setUnlocked(false)}
-        >
-          <Lock size={16} />
-          Lock Admin Panel
-        </button>
-
-        {children}
-      </>
-    );
+      if (unlocked) {
+    return children;
   }
 
   return (
