@@ -71,7 +71,10 @@ function AppContent({
     handleUpdateBookingStatus,
     handleAddBooking,
     handleDeleteBooking,
-    handleUpdateDeliveryFee
+    handleUpdateDeliveryFee,
+    handleLookupBooking,
+    isLookingUp = false,
+    isAdminDataDenied = false
   } = bookingsStore;
 
   const [rejectedOrderAlert, setRejectedOrderAlert] = useState(null);
@@ -527,6 +530,14 @@ function AppContent({
             onResetCategories={handleResetCategories}
             onToast={addToast}
           />
+          {isAdminDataDenied && (
+            <div
+              role="alert"
+              style={{ position: 'fixed', left: '50%', bottom: 20, transform: 'translateX(-50%)', zIndex: 5000, maxWidth: 'calc(100vw - 32px)', padding: '12px 18px', borderRadius: 12, background: '#991B1B', color: '#FFFFFF', fontSize: '0.88rem', fontWeight: 600 }}
+            >
+              The database does not recognise this account as an administrator, so bookings are hidden and changes will not save.
+            </div>
+          )}
         </AdminAuthGuard>
         <Toast toasts={toasts} />
       </div>
@@ -719,6 +730,8 @@ function AppContent({
         onClose={() => setIsTrackOrderOpen(false)}
         onToast={addToast}
         bookings={bookings}
+        onLookup={handleLookupBooking}
+        isLookingUp={isLookingUp}
       />
 
       {/* User Order Rejected by Owner Notification Modal */}
