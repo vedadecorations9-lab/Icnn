@@ -12463,3 +12463,13 @@ html.lenis, html.lenis body {
   .luxury-navbar .nav-auth-unified-btn span { display: none; }
   .luxury-navbar .nav-auth-unified-btn { padding: 10px !important; }
 }
+
+/* Tablet: search becomes an icon and the Cart label is dropped, so every button fits */
+@media (min-width: 769px) and (max-width: 1080px) {
+  .luxury-navbar .nav-search-form,
+  .luxury-navbar .cart-btn-label { display: none !important; }
+  .luxury-navbar .nav-mobile-search-btn { display: inline-flex !important; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; border: none; background: rgba(255, 255, 255, 0.85); color: #1B061A; cursor: pointer; }
+  .luxury-navbar .luxury-navbar-inner { gap: 10px; }
+  .luxury-navbar .nav-zone-right { gap: 8px; }
+  .luxury-navbar .nav-link-btn { padding-left: 10px; padding-right: 10px; }
+}
