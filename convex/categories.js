@@ -1,5 +1,6 @@
 import { query, mutation } from './_generated/server';
 import { v } from 'convex/values';
+import { requireAdmin } from './adminAuth';
 
 // 1. Fetch all categories
 export const list = query({
@@ -23,6 +24,7 @@ export const add = mutation({
     description: v.optional(v.string())
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const { _id, _creationTime, ...cleanArgs } = args;
     return await ctx.db.insert('categories', cleanArgs);
   }
@@ -42,6 +44,7 @@ export const update = mutation({
     description: v.optional(v.string())
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     let existing = await ctx.db
       .query('categories')
       .filter((q) => q.eq(q.field('id'), args.id))
@@ -74,6 +77,7 @@ export const update = mutation({
 export const remove = mutation({
   args: { id: v.string() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     let existing = await ctx.db
       .query('categories')
       .filter((q) => q.eq(q.field('id'), args.id))
@@ -97,6 +101,7 @@ export const remove = mutation({
 export const seedDefault = mutation({
   args: { initialCategories: v.any() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const existing = await ctx.db.query('categories').collect();
     if (existing.length === 0 && Array.isArray(args.initialCategories)) {
       for (const item of args.initialCategories) {
@@ -113,6 +118,7 @@ export const seedDefault = mutation({
 export const resetToDefaults = mutation({
   args: { defaultCategories: v.any() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const all = await ctx.db.query('categories').collect();
     for (const c of all) {
       await ctx.db.delete(c._id);

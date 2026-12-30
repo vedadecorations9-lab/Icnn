@@ -57,6 +57,11 @@ export default defineSchema({
     carrier: v.optional(v.string()),
     tracking: v.optional(v.string()),
     date: v.optional(v.string()),
-    paymentStatus: v.optional(v.string())
-  }).index('by_status', ['status'])
+    paymentStatus: v.optional(v.string()),
+    userId: v.optional(v.string()) // Clerk user who placed the booking
+  })
+    .index('by_status', ['status'])
+    .index('by_booking_id', ['id'])
+    .index('by_tracking', ['tracking'])
+    .index('by_user', ['userId'])
 });
