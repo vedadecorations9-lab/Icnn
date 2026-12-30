@@ -1,0 +1,145 @@
+// Default content. Everything here can be edited in /admin.
+// Values in [square brackets] are placeholders to replace.
+export const DEFAULT_CONTENT = {
+  brand: {
+    name: "Icon Decorations",
+    wordmarkTop: "ICON",
+    wordmarkBottom: "DECORATIONS",
+    logo: "",
+    tagline: "Balloon & event styling",
+  },
+  contact: {
+    whatsapp: "+61 439 592 472",
+    phone: "0439 592 472",
+    email: "veda.decorations9@gmail.com",
+    area: "Murrumba Downs, Brisbane & surrounding suburbs",
+    hours: "Enquiries 7 days, 9am – 8pm",
+    instagram: "",
+    facebook: "",
+    tiktok: "",
+    whatsappMessage: "Hi Icon Decorations! I'd love to book a setup.",
+  },
+  seo: {
+    title: "Icon Decorations | Balloon garlands & party backdrops in Brisbane",
+    description:
+      "Custom balloon garlands, arch backdrops and party styling in Brisbane, based in Murrumba Downs. Birthdays, baby showers, aqeeqahs and every milestone. Book on WhatsApp.",
+    ogImage: "/uploads/teddy-bear-picnic.webp",
+  },
+  theme: {
+    plum: "#4a1f35",
+    rose: "#9c4f74",
+    blush: "#f6e4ea",
+    paper: "#fdf9f8",
+  },
+  hero: {
+    title: "Styled to be",
+    titleAccent: "photographed",
+    subtitle:
+      "Balloon garlands, arch backdrops and custom name boards for birthdays, baby showers, aqeeqahs and every milestone in between. We style it, set it up and pack it down.",
+    primaryCta: "Book on WhatsApp",
+    secondaryCta: "See the gallery",
+    images: [
+      "/uploads/butterfly-garden.webp",
+      "/uploads/teddy-bear-picnic.webp",
+      "/uploads/aqeeqah-celebration.webp",
+    ],
+    note: "Every setup is designed around your theme, colours and names.",
+  },
+  gallery: {
+    show: true,
+    title: "Celebration",
+    titleAccent: "gallery",
+    subtitle: "A few of the setups we've styled. Tap any photo to see it larger or ask about it.",
+    items: [
+      { image: "/uploads/teddy-bear-picnic.webp", title: "Teddy bear picnic", category: "Baby & kids", wide: true },
+      { image: "/uploads/butterfly-garden.webp", title: "Butterfly garden", category: "Birthdays", wide: false },
+      { image: "/uploads/birthday-in-bloom.webp", title: "Birthday in bloom", category: "Birthdays", wide: false },
+      { image: "/uploads/ride-into-five.webp", title: "Ride into five", category: "Baby & kids", wide: false },
+      { image: "/uploads/aqeeqah-celebration.webp", title: "Aqeeqah celebration", category: "Cultural", wide: false },
+    ],
+  },
+  services: {
+    show: true,
+    title: "What we",
+    titleAccent: "style",
+    subtitle: "Pick a starting point. Every setup is made to your colours, theme and space.",
+    items: [
+      { title: "Balloon garlands & arches", text: "Organic garlands in your palette, from a single statement arch to a full room.", image: "/uploads/birthday-in-bloom.webp" },
+      { title: "Arch backdrops & name boards", text: "Arch and panel backdrops with custom names, ages and messages in your choice of script.", image: "/uploads/butterfly-garden.webp" },
+      { title: "Birthdays & milestones", text: "Themed first birthdays, sweet sixteens, big-number birthdays and everything between.", image: "/uploads/ride-into-five.webp" },
+      { title: "Baby showers & gender reveals", text: "Soft, photo-ready setups for welcoming someone new.", image: "/uploads/teddy-bear-picnic.webp" },
+      { title: "Aqeeqah, Eid & cultural events", text: "Respectful, elegant styling with bilingual signage when you need it.", image: "/uploads/aqeeqah-celebration.webp" },
+      { title: "Corporate & shop openings", text: "Branded colours and entrance pieces for launches, openings and office events.", image: "" },
+    ],
+  },
+  steps: {
+    show: true,
+    title: "Booking is",
+    titleAccent: "simple",
+    items: [
+      { title: "Tell us your idea", text: "Send your date, venue, theme and colours on WhatsApp. Inspiration photos help." },
+      { title: "We design & quote", text: "We suggest a setup that suits your space and budget, then lock in your date." },
+      { title: "We set up, you celebrate", text: "We arrive before your guests, style everything, and come back to pack it down." },
+    ],
+  },
+  packages: {
+    show: false,
+    title: "Popular",
+    titleAccent: "packages",
+    subtitle: "Starting points. Message us for a quote made for your event.",
+    items: [
+      { name: "Mini", price: "From $[ ]", features: "Half balloon garland\nOne arch backdrop\nCustom name decal", highlight: false },
+      { name: "Classic", price: "From $[ ]", features: "Full balloon garland\nTwo arch backdrops\nCustom name decal\nPlinths", highlight: true },
+      { name: "Grand", price: "From $[ ]", features: "Statement garland\nThree arch backdrops\nNeon sign\nPlinths & floor balloons", highlight: false },
+    ],
+  },
+  testimonials: {
+    show: true,
+    title: "Kind",
+    titleAccent: "words",
+    items: [],
+  },
+  faq: {
+    show: true,
+    title: "Good to",
+    titleAccent: "know",
+    items: [
+      { q: "How far ahead should I book?", a: "Weekends fill up fast, so message us as soon as you have a date. We'll tell you straight away if it's free." },
+      { q: "Do you set up and pack down?", a: "Yes. We deliver, set up before your guests arrive, and come back to pack down at a time that suits the venue." },
+      { q: "Can you match my theme or colours?", a: "Absolutely. Send us your invitation, colour palette or inspiration photos and we'll design around them." },
+      { q: "Which areas do you cover?", a: "We're based in Murrumba Downs and style events across Brisbane. Tell us your suburb or venue on WhatsApp and we'll confirm availability and any travel." },
+    ],
+  },
+  planner: {
+    show: true,
+    title: "Plan your",
+    titleAccent: "setup",
+    subtitle: "Choose a few details and we'll open WhatsApp with your enquiry ready to send.",
+    occasions: ["Birthday", "Baby shower", "Gender reveal", "Aqeeqah", "Engagement", "Corporate", "Other"],
+    sizes: [
+      { name: "Petite", text: "Half garland + one backdrop" },
+      { name: "Classic", text: "Full garland + two backdrops" },
+      { name: "Grand", text: "Statement styling, the works" },
+    ],
+    colours: [
+      { name: "Blush", hex: "#f2b8c6" },
+      { name: "Hot pink", hex: "#e84c8b" },
+      { name: "Lilac", hex: "#c7a6e0" },
+      { name: "Baby blue", hex: "#9cc6e8" },
+      { name: "Royal blue", hex: "#2f6fd6" },
+      { name: "Sage", hex: "#a9bfa2" },
+      { name: "Cream", hex: "#efe3cf" },
+      { name: "Gold", hex: "#c9a24a" },
+      { name: "White", hex: "#ffffff" },
+      { name: "Black", hex: "#222222" },
+    ],
+  },
+  contactSection: {
+    title: "Let's",
+    titleAccent: "celebrate",
+    subtitle: "The fastest way to reach us is WhatsApp. Share your date and idea and we'll reply with availability.",
+  },
+  footer: {
+    text: "Balloon garlands, backdrops & event styling.",
+  },
+};
