@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Truck, PackageCheck } from 'lucide-react';
 
-export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [] }) {
+export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [], onLookup, isLookingUp = false }) {
   const [myOrderIds, setMyOrderIds] = useState([]);
   const [orderInput, setOrderInput] = useState('');
 
@@ -18,9 +18,15 @@ export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const trimmedInput = orderInput.trim();
+
+  useEffect(() => {
+    if (!isOpen || !onLookup) return;
+    const timer = setTimeout(() => onLookup(trimmedInput), 300);
+    return () => clearTimeout(timer);
+  }, [isOpen, trimmedInput, onLookup]);
+
+  if (!isOpen) return null;
 
   const matchedBooking = bookings.find(
     (b) =>
@@ -51,6 +57,8 @@ export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [
       onToast?.('Please enter your Booking ID', 'warning');
       return;
     }
+    onLookup?.(trimmedInput);
+    if (isLookingUp) return;
     if (isRejected) {
       onToast?.(`Order ${trimmedInput} was rejected by the Owner`, 'warning');
     } else if (matchedBooking) {
@@ -137,6 +145,10 @@ export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [
                 </p>
               </div>
             </div>
+          ) : !matchedBooking && isLookingUp ? (
+            <div role="status" style={{ background: '#FAF7F9', padding: '20px', borderRadius: '14px', textAlign: 'center', color: '#64748B', fontSize: '0.88rem' }}>
+              Checking #{trimmedInput}...
+            </div>
           ) : !matchedBooking ? (
             <div style={{ background: '#FAF7F9', padding: '20px', borderRadius: '14px', textAlign: 'center', color: '#64748B', fontSize: '0.88rem' }}>
               No active booking found matching <strong>#{trimmedInput}</strong>. Double-check your booking reference or contact us on WhatsApp at <strong>0439 592 472</strong>.
@@ -147,7 +159,7 @@ export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [
                 <div><strong>Booking #{matchedBooking.id}</strong> · <span style={{ color: '#D81B60', fontWeight: 700 }}>{matchedBooking.status}</span></div>
                 <div><strong>Items:</strong> {Array.isArray(matchedBooking.items) ? matchedBooking.items.filter(it => !/^Equipment \(x\d+\)$/i.test(String(it).trim())).join(', ') : matchedBooking.items}</div>
                 <div><strong>Schedule:</strong> {matchedBooking.eventDate}</div>
-                <div><strong>Location / Mode:</strong> {matchedBooking.city}</div>
+                {matchedBooking.city && <div><strong>Location / Mode:</strong> {matchedBooking.city}</div>}
                 <div>
                   <strong>Total:</strong> ${(Number(matchedBooking.totalAUD) || 0) + (Number(matchedBooking.deliveryFeeAUD) || 0)} AUD
                   {Number(matchedBooking.deliveryFeeAUD) > 0 && (
@@ -160,7 +172,7 @@ export default function TrackOrderModal({ isOpen, onClose, onToast, bookings = [
                 <div className="timeline-step completed">
                   <div className="timeline-dot">✓</div>
                   <div className="timeline-title">1. Booking Request Submitted</div>
-                  <div className="timeline-time">Received for {matchedBooking.customerName} · {matchedBooking.date || 'Logged in system'}</div>
+                  <div className="timeline-time">Received{matchedBooking.customerName ? ` for ${matchedBooking.customerName}` : ''} · {matchedBooking.date || 'Logged in system'}</div>
                 </div>
 
                 <div className={`timeline-step ${isConfirmedOrLater ? 'completed' : 'current'}`}>

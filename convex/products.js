@@ -1,5 +1,6 @@
 import { query, mutation } from './_generated/server';
 import { v } from 'convex/values';
+import { requireAdmin } from './adminAuth';
 
 // 1. Fetch all products
 export const list = query({
@@ -37,6 +38,7 @@ export const add = mutation({
     pills: v.optional(v.array(v.string()))
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const { _id, _creationTime, ...cleanArgs } = args;
     return await ctx.db.insert('products', cleanArgs);
   }
@@ -62,6 +64,7 @@ export const update = mutation({
     hirePeriod: v.optional(v.string())
   },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     let existing = await ctx.db
       .query('products')
       .filter((q) => q.eq(q.field('id'), args.id))
@@ -100,6 +103,7 @@ export const update = mutation({
 export const remove = mutation({
   args: { id: v.string() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     // 1. Try matching by custom 'id' (e.g. 'icon-01')
     let existing = await ctx.db
       .query('products')
@@ -133,6 +137,7 @@ export const remove = mutation({
 export const updateStock = mutation({
   args: { id: v.string(), stock: v.number() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     let existing = await ctx.db
       .query('products')
       .filter((q) => q.eq(q.field('id'), args.id))
@@ -154,6 +159,7 @@ export const updateStock = mutation({
 export const seedDefault = mutation({
   args: { initialProducts: v.any() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const existingItems = await ctx.db.query('products').collect();
     if (existingItems.length === 0 && Array.isArray(args.initialProducts)) {
       for (const item of args.initialProducts) {
@@ -170,6 +176,7 @@ export const seedDefault = mutation({
 export const resetToDefaults = mutation({
   args: { defaultProducts: v.any() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const all = await ctx.db.query('products').collect();
     for (const p of all) {
       await ctx.db.delete(p._id);

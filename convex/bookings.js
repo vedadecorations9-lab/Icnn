@@ -1,11 +1,59 @@
 import { query, mutation } from './_generated/server';
 import { v } from 'convex/values';
+import { isAdmin, requireAdmin } from './adminAuth';
 
-// 1. List all bookings
+// What someone holding only a booking reference may see: no name, phone, email or address.
+function publicView(b) {
+  return {
+    id: b.id,
+    tracking: b.tracking,
+    status: b.status,
+    eventDate: b.eventDate,
+    items: b.items,
+    totalAUD: b.totalAUD,
+    deliveryFeeAUD: b.deliveryFeeAUD,
+    paymentStatus: b.paymentStatus,
+    carrier: b.carrier,
+    date: b.date
+  };
+}
+
+// 1. List all bookings (administrators only; everyone else gets null)
 export const list = query({
   args: {},
   handler: async (ctx) => {
+    if (!(await isAdmin(ctx))) return null;
     return await ctx.db.query('bookings').collect();
+  }
+});
+
+// 1b. The signed-in customer's own bookings
+export const mine = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return [];
+    const rows = await ctx.db
+      .query('bookings')
+      .withIndex('by_user', (q) => q.eq('userId', identity.subject))
+      .collect();
+    return rows.map(({ userId, ...booking }) => booking);
+  }
+});
+
+// 1c. Status lookup by booking ID or tracking number
+export const byRefs = query({
+  args: { refs: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    const refs = [...new Set(args.refs.map((r) => r.trim().toUpperCase()).filter(Boolean))].slice(-20);
+    const found = new Map();
+    for (const ref of refs) {
+      const booking =
+        (await ctx.db.query('bookings').withIndex('by_booking_id', (q) => q.eq('id', ref)).first()) ||
+        (await ctx.db.query('bookings').withIndex('by_tracking', (q) => q.eq('tracking', ref)).first());
+      if (booking) found.set(booking._id, publicView(booking));
+    }
+    return [...found.values()];
   }
 });
 
@@ -29,8 +77,18 @@ export const add = mutation({
     paymentStatus: v.optional(v.string())
   },
   handler: async (ctx, args) => {
-    const { _id, _creationTime, ...cleanArgs } = args;
-    return await ctx.db.insert('bookings', cleanArgs);
+    // Customers can only submit requests; approval and delivery charges are set by an administrator.
+    if (await isAdmin(ctx)) {
+      await ctx.db.insert('bookings', args);
+      return;
+    }
+    const identity = await ctx.auth.getUserIdentity();
+    await ctx.db.insert('bookings', {
+      ...args,
+      status: 'Pending Approval',
+      deliveryFeeAUD: 0,
+      ...(identity ? { userId: identity.subject } : {})
+    });
   }
 });
 
@@ -38,6 +96,7 @@ export const add = mutation({
 export const updateStatus = mutation({
   args: { id: v.string(), status: v.string() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     let existing = await ctx.db
       .query('bookings')
       .filter((q) => q.eq(q.field('id'), args.id))
@@ -59,6 +118,7 @@ export const updateStatus = mutation({
 export const updateDeliveryFee = mutation({
   args: { id: v.string(), deliveryFeeAUD: v.number() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     let existing = await ctx.db
       .query('bookings')
       .filter((q) => q.eq(q.field('id'), args.id))
@@ -83,6 +143,7 @@ export const updateDeliveryFee = mutation({
 export const remove = mutation({
   args: { id: v.string() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     let existing = await ctx.db
       .query('bookings')
       .filter((q) => q.eq(q.field('id'), args.id))
@@ -106,6 +167,7 @@ export const remove = mutation({
 export const seedInitial = mutation({
   args: { initialBookings: v.any() },
   handler: async (ctx, args) => {
+    await requireAdmin(ctx);
     const count = (await ctx.db.query('bookings').collect()).length;
     if (count === 0 && Array.isArray(args.initialBookings)) {
       for (const b of args.initialBookings) {

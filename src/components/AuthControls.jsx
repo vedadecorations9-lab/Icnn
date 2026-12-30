@@ -89,6 +89,7 @@ export default function AuthControls({ onNavigateAuth }) {
               type="button"
               className="nav-auth-btn nav-auth-unified-btn"
               title="Sign in or create an account"
+              aria-label="Sign in or create an account"
             >
               <User size={14} />
               <span>Sign In / Create Account</span>

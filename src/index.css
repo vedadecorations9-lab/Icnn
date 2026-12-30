@@ -12457,3 +12457,9 @@ html.lenis, html.lenis body {
   width: 14px;
   border-radius: 9999px;
 }
+
+/* Tablet and small laptop: shorten the sign-in button so the Cart stays inside the navbar */
+@media (min-width: 769px) and (max-width: 1240px) {
+  .luxury-navbar .nav-auth-unified-btn span { display: none; }
+  .luxury-navbar .nav-auth-unified-btn { padding: 10px !important; }
+}

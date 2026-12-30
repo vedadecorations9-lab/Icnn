@@ -24,7 +24,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
-    envPrefix: ['VITE_', 'CONVEX_', 'NEXT_PUBLIC_', 'CLERK_'],
+    // Only VITE_ variables may reach the browser. Broader prefixes such as CONVEX_ or CLERK_
+    // would publish CONVEX_DEPLOY_KEY and CLERK_SECRET_KEY. Public values are listed in `define`.
+    envPrefix: 'VITE_',
     define: {
       'import.meta.env.VITE_CLERK_PUBLISHABLE_KEY': JSON.stringify(clerkKey),
       'import.meta.env.CLERK_PUBLISHABLE_KEY': JSON.stringify(clerkKey),
